@@ -344,6 +344,12 @@ class SfxManager {
     this.scheduleNoise(0.06, 900, 0.05, t);
   }
 
+  playCheckpoint(): void {
+    this.tone('triangle', 523.25, 523.25, 0.09, 0.075, 0);
+    this.tone('triangle', 659.25, 659.25, 0.1, 0.075, 0.065);
+    this.tone('sine', 783.99, 1046.5, 0.22, 0.085, 0.13);
+  }
+
   playCrystal(): void {
     this.tone('sine', 587, 587, 0.09, 0.075, 0);
     this.tone('sine', 880, 880, 0.11, 0.075, 0.07);

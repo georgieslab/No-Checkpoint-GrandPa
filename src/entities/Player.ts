@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { PALETTE, PHYSICS } from '../constants.ts';
+import { MEDIUM_TUNING, type DifficultyTuning } from '../state/difficulty.ts';
 import type { TickInput } from '../state/input.ts';
 import { sfx } from '../audio/sfx.ts';
 import {
@@ -19,6 +20,7 @@ export class Player {
   readonly gun: Phaser.GameObjects.Image;
   private readonly muzzleFlash: Phaser.GameObjects.Star;
   private readonly scene: Phaser.Scene;
+  private readonly tuning: DifficultyTuning;
   private readonly dashTrailEmitter: Phaser.GameObjects.Particles.ParticleEmitter;
   private readonly leakEmitter: Phaser.GameObjects.Particles.ParticleEmitter;
   private readonly dashPackGlow: Phaser.GameObjects.Rectangle;
@@ -59,8 +61,14 @@ export class Player {
     this.body.setOffset((32 - width) * 0.5, 32 - height);
   }
 
-  constructor(scene: Phaser.Scene, x: number, y: number) {
+  constructor(
+    scene: Phaser.Scene,
+    x: number,
+    y: number,
+    tuning: DifficultyTuning = MEDIUM_TUNING
+  ) {
     this.scene = scene;
+    this.tuning = tuning;
 
     // Physics carrier (never scaled!)
     this.sprite = scene.physics.add.sprite(x, y, 'grandpa', 0);
@@ -245,7 +253,8 @@ export class Player {
       onGround,
       this.wasOnGround,
       hitCeiling,
-      dt
+      dt,
+      this.tuning
     );
     this.wasOnGround = onGround;
 

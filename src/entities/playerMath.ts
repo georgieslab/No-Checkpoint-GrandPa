@@ -1,4 +1,5 @@
 import { PHYSICS } from '../constants.ts';
+import { HARD_TUNING, type DifficultyTuning } from '../state/difficulty.ts';
 import type { TickInput } from '../state/input.ts';
 
 export interface PlayerMoveState {
@@ -58,7 +59,8 @@ export function stepPlayerVelocity(
   onGround: boolean,
   wasOnGround: boolean,
   hitCeiling: boolean,
-  dt: number
+  dt: number,
+  tuning: DifficultyTuning = HARD_TUNING
 ): PlayerStepEvents {
   const events: PlayerStepEvents = {
     jumped: false,
@@ -73,9 +75,9 @@ export function stepPlayerVelocity(
 
   const g = state.gravityDir;
   const isMini = state.sizeMode === 'MINI';
-  const maxRunSpeed = isMini ? PHYSICS.MINI_RUN_SPEED : PHYSICS.MAX_RUN_SPEED;
-  const jumpSpeed = isMini ? PHYSICS.MINI_JUMP_SPEED : PHYSICS.JUMP_SPEED;
-  const dashSpeed = isMini ? PHYSICS.MINI_DASH_SPEED : PHYSICS.DASH_SPEED;
+  const maxRunSpeed = isMini ? tuning.miniRunSpeed : tuning.maxRunSpeed;
+  const jumpSpeed = isMini ? tuning.miniJumpSpeed : tuning.jumpSpeed;
+  const dashSpeed = isMini ? tuning.miniDashSpeed : tuning.dashSpeed;
   const moveX = (input.right ? 1 : 0) - (input.left ? 1 : 0);
   const moveY = (input.down ? 1 : 0) - (input.up ? 1 : 0);
 
@@ -88,7 +90,7 @@ export function stepPlayerVelocity(
     if (!wasOnGround) {
       events.landed = true;
     }
-    state.coyoteTicks = PHYSICS.COYOTE_TICKS;
+    state.coyoteTicks = tuning.coyoteTicks;
     if (!state.hasDash) {
       state.hasDash = true;
       events.rechargedDash = true;
@@ -102,7 +104,7 @@ export function stepPlayerVelocity(
 
   // Jump buffering
   if (input.jumpJustPressed) {
-    state.jumpBufferTicks = PHYSICS.JUMP_BUFFER_TICKS;
+    state.jumpBufferTicks = tuning.jumpBufferTicks;
   } else if (state.jumpBufferTicks > 0) {
     state.jumpBufferTicks -= 1;
   }
@@ -121,7 +123,7 @@ export function stepPlayerVelocity(
     if (dx !== 0) state.facing = dx > 0 ? 1 : -1;
 
     state.hasDash = false;
-    state.dashTicksLeft = PHYSICS.DASH_TICKS;
+    state.dashTicksLeft = tuning.dashTicks;
     state.isJumpRising = false;
     state.coyoteTicks = 0;
     state.jumpBufferTicks = 0;

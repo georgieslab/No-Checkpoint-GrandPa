@@ -8,7 +8,10 @@ Arch to keep moving toward home. Your grandson is a panicking voice in
 your earpiece delivering death quips. You never panic; you blame the
 equipment.
 
-Hard by default. One hit. Zero checkpoints. Instant respawn (< 0.5s).
+MEDIUM mode is the default (2 safe mid-level checkpoints per level,
+forgiving jumps, slower hazards, magnet portal snapping, and a 6.0s Echo
+head start). Press [H] on the Welcome Screen or Level Select to switch
+between MEDIUM and HARD (Classic, zero checkpoints) anytime!
 
 
 HOW TO LAUNCH
@@ -27,7 +30,8 @@ CONTROLS
   Left Click                   Place Portal A (Turquoise)
   Right Click                  Place Portal B (Neon Lime)
   Shift  or  Middle Mouse      8-Way Air-Dash (1 charge, recharges on landing)
-  R                            Instant Restart (counts after leaving spawn)
+  H                            Toggle Difficulty: MEDIUM (default) / HARD
+  R                            Instant Restart (at active checkpoint)
   M                            Toggle audio & music
   Q / E                        Switch Worlds 1-5 on Level Select
   Esc                          Back to Level Select / Profile Select

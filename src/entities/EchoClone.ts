@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { PALETTE, PHYSICS } from '../constants.ts';
+import { MEDIUM_TUNING, type DifficultyTuning } from '../state/difficulty.ts';
 import type { TickInput } from '../state/input.ts';
 import type { GravityZoneDef, PortalPanelDef, SizeZoneDef } from '../types/level.ts';
 import { checkGravityZoneEntry } from './gravityMath.ts';
@@ -41,6 +42,7 @@ export class EchoClone {
   private readonly panels: readonly PortalPanelDef[];
   private readonly gravityZones: readonly GravityZoneDef[];
   private readonly sizeZones: readonly SizeZoneDef[];
+  private readonly tuning: DifficultyTuning;
 
   private readonly carrier: Phaser.Physics.Arcade.Sprite;
   private readonly collider: Phaser.Physics.Arcade.Collider;
@@ -72,7 +74,8 @@ export class EchoClone {
     spawnY: number,
     mode: EchoMode,
     gravityZones: readonly GravityZoneDef[] = [],
-    sizeZones: readonly SizeZoneDef[] = []
+    sizeZones: readonly SizeZoneDef[] = [],
+    tuning: DifficultyTuning = MEDIUM_TUNING
   ) {
     this.mode = mode;
     this.scene = scene;
@@ -82,6 +85,7 @@ export class EchoClone {
     this.panels = panels;
     this.gravityZones = gravityZones;
     this.sizeZones = sizeZones;
+    this.tuning = tuning;
 
     // Invisible unscaled 16x26 physics carrier (matches Player.ts verbatim)
     this.carrier = scene.physics.add.sprite(spawnX, spawnY, 'grandpa', 0);
@@ -300,7 +304,15 @@ export class EchoClone {
       this.move.vy = 0;
     }
 
-    stepPlayerVelocity(this.move, frame.input, onGround, this.wasOnGround, hitCeiling, dt);
+    stepPlayerVelocity(
+      this.move,
+      frame.input,
+      onGround,
+      this.wasOnGround,
+      hitCeiling,
+      dt,
+      this.tuning
+    );
     this.wasOnGround = onGround;
     body.setVelocity(this.move.vx, this.move.vy);
 
@@ -373,7 +385,8 @@ export class EchoClone {
       this.gridW,
       this.gridH,
       this.panels,
-      other
+      other,
+      this.tuning
     );
     if (!res.valid || !res.panelId || !res.orientation || res.portalX === undefined || res.portalY === undefined) {
       return;
@@ -402,7 +415,8 @@ export class EchoClone {
       top: this.body.top,
       bottom: this.body.bottom,
     };
-    const dashSpd = this.move.sizeMode === 'MINI' ? PHYSICS.MINI_DASH_SPEED : PHYSICS.DASH_SPEED;
+    const dashSpd =
+      this.move.sizeMode === 'MINI' ? this.tuning.miniDashSpeed : this.tuning.dashSpeed;
     const vx = this.move.dashTicksLeft > 0 ? this.move.dashDirX * dashSpd : this.move.vx;
     const vy = this.move.dashTicksLeft > 0 ? this.move.dashDirY * dashSpd : this.move.vy;
 
@@ -414,7 +428,8 @@ export class EchoClone {
       this.echoPortalA,
       this.echoPortalB,
       this.move.portalCooldownTicks,
-      this.move.gravityDir
+      this.move.gravityDir,
+      this.tuning
     );
     if (!warp) return false;
 
@@ -436,8 +451,8 @@ export class EchoClone {
     if (this.mode !== 'PARADOX_LETHAL' || !this.active) return false;
     const cx = this.body.center.x;
     const cy = this.body.center.y;
-    const hw = PHYSICS.ECHO_HITBOX_W * 0.5;
-    const hh = PHYSICS.ECHO_HITBOX_H * 0.5;
+    const hw = this.tuning.echoHitboxW * 0.5;
+    const hh = this.tuning.echoHitboxH * 0.5;
     return aabbOverlap(playerBounds, {
       left: cx - hw,
       right: cx + hw,

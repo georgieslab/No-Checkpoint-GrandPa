@@ -11,8 +11,16 @@ import { aabbOverlap } from '../entities/hazardMath.ts';
 import { HazardManager } from '../entities/Hazards.ts';
 import { Player } from '../entities/Player.ts';
 import { PortalSystem } from '../entities/PortalSystem.ts';
+import { computeLevelCheckpoints, type CheckpointDef } from '../levels/checkpoints.ts';
 import { getLevelById } from '../levels/index.ts';
 import { buildSolidGrid } from '../levels/validator.ts';
+import {
+  getDifficultyTuning,
+  loadDifficulty,
+  MEDIUM_TUNING,
+  type DifficultyMode,
+  type DifficultyTuning,
+} from '../state/difficulty.ts';
 import { InputController, type TickInput } from '../state/input.ts';
 import { recordDeath, recordLevelClear, type ProfileId } from '../state/profiles.ts';
 import { InWorldDialogueBubble, pickNextQuip, pickParadoxQuip } from '../ui/Dialogue.ts';
@@ -21,11 +29,25 @@ import { Hud } from '../ui/Hud.ts';
 interface GameSceneData {
   profileId?: ProfileId;
   levelId?: string;
+  difficulty?: DifficultyMode;
+}
+
+interface CheckpointVisual {
+  def: CheckpointDef;
+  gfx: Phaser.GameObjects.Graphics;
+  glow: Phaser.GameObjects.Image;
+  activated: boolean;
 }
 
 export class GameScene extends Phaser.Scene {
   private profileId: ProfileId = 'georgie';
   private level = getLevelById('dim-01-sub-basement-zeta');
+  private difficulty: DifficultyMode = 'medium';
+  private tuning: DifficultyTuning = MEDIUM_TUNING;
+  private activeSpawn = { x: 0, y: 0 };
+  private checkpointVisuals: CheckpointVisual[] = [];
+  private activatedCheckpointIndex = 0;
+  private checkpointCrystalCollected = false;
   private solidGrid!: Uint8Array;
   private tileLayer!: Phaser.Tilemaps.TilemapLayer;
   private backdrop!: ParallaxBackdrop;
@@ -70,6 +92,12 @@ export class GameScene extends Phaser.Scene {
   init(data: GameSceneData): void {
     this.profileId = data.profileId ?? 'georgie';
     this.level = getLevelById(data.levelId ?? 'dim-01-sub-basement-zeta');
+    this.difficulty = data.difficulty ?? loadDifficulty();
+    this.tuning = getDifficultyTuning(this.difficulty);
+    this.activeSpawn = { x: this.level.playerSpawn.x, y: this.level.playerSpawn.y };
+    this.checkpointVisuals = [];
+    this.activatedCheckpointIndex = 0;
+    this.checkpointCrystalCollected = false;
     this.attemptTick = 0;
     this.sessionDeaths = 0;
     this.lastQuipIndex = -1;
@@ -146,8 +174,8 @@ export class GameScene extends Phaser.Scene {
     this.exitSprite.play('exit-swirl');
 
     // Entities
-    this.hazards = new HazardManager(this, this.level.hazards);
-    this.enemies = new EnemyManager(this, this.level.enemies);
+    this.hazards = new HazardManager(this, this.level.hazards, this.tuning);
+    this.enemies = new EnemyManager(this, this.level.enemies, this.tuning);
     this.gravityZones =
       this.level.gravityZones && this.level.gravityZones.length > 0
         ? new GravityZoneManager(this, this.level.gravityZones)
@@ -161,12 +189,34 @@ export class GameScene extends Phaser.Scene {
       this.solidGrid,
       this.level.widthTiles,
       this.level.heightTiles,
-      this.level.portalPanels
+      this.level.portalPanels,
+      this.tuning
     );
-    this.player = new Player(this, this.level.playerSpawn.x, this.level.playerSpawn.y);
+    this.player = new Player(
+      this,
+      this.level.playerSpawn.x,
+      this.level.playerSpawn.y,
+      this.tuning
+    );
     this.player.setLevelGrid(this.solidGrid, this.level.widthTiles, this.level.heightTiles);
     if (this.level.startSize === 'MINI') {
       this.player.reset(this.level.playerSpawn.x, this.level.playerSpawn.y, 'MINI');
+    }
+    if (this.tuning.checkpointsEnabled && !this.level.quietHome) {
+      const cpDefs = computeLevelCheckpoints(this.level, this.solidGrid);
+      for (const cp of cpDefs) {
+        const glow = this.add
+          .image(cp.x, cp.y - 14, 'glow-soft')
+          .setScale(1.6)
+          .setTint(PALETTE.PORTAL_A)
+          .setBlendMode(Phaser.BlendModes.ADD)
+          .setAlpha(0.18)
+          .setDepth(6);
+        const gfx = this.add.graphics().setDepth(7);
+        const visual: CheckpointVisual = { def: cp, gfx, glow, activated: false };
+        this.drawCheckpointBeacon(visual);
+        this.checkpointVisuals.push(visual);
+      }
     }
     const usesEcho =
       this.level.ruleTwist === 'ECHO_CLONE' ||
@@ -179,11 +229,12 @@ export class GameScene extends Phaser.Scene {
         this.level.widthTiles,
         this.level.heightTiles,
         this.level.portalPanels,
-        this.level.playerSpawn.x,
-        this.level.playerSpawn.y,
+        this.activeSpawn.x,
+        this.activeSpawn.y,
         'PARADOX_LETHAL',
         this.level.gravityZones ?? [],
-        this.level.sizeZones ?? []
+        this.level.sizeZones ?? [],
+        this.tuning
       );
       this.prevGhostEcho = new EchoClone(
         this,
@@ -192,11 +243,12 @@ export class GameScene extends Phaser.Scene {
         this.level.widthTiles,
         this.level.heightTiles,
         this.level.portalPanels,
-        this.level.playerSpawn.x,
-        this.level.playerSpawn.y,
+        this.activeSpawn.x,
+        this.activeSpawn.y,
         'PREV_RUN_GHOST',
         this.level.gravityZones ?? [],
-        this.level.sizeZones ?? []
+        this.level.sizeZones ?? [],
+        this.tuning
       );
     }
     this.inputCtrl = new InputController(this);
@@ -452,8 +504,8 @@ export class GameScene extends Phaser.Scene {
 
       if (!this.echoTimelineStarted) {
         this.paradoxEcho.renderChargeRift(
-          this.level.playerSpawn.x,
-          this.level.playerSpawn.y,
+          this.activeSpawn.x,
+          this.activeSpawn.y,
           0
         );
         echoStatus = 'ECHO: MOVE TO START';
@@ -461,21 +513,21 @@ export class GameScene extends Phaser.Scene {
         const echoTick = this.recordedFrames.length;
         this.recordedFrames.push({ input, stompBounceHigh });
 
-        if (echoTick < PHYSICS.ECHO_DELAY_TICKS) {
-          const prog = echoTick / PHYSICS.ECHO_DELAY_TICKS;
+        if (echoTick < this.tuning.echoDelayTicks) {
+          const prog = echoTick / this.tuning.echoDelayTicks;
           this.paradoxEcho.renderChargeRift(
-            this.level.playerSpawn.x,
-            this.level.playerSpawn.y,
+            this.activeSpawn.x,
+            this.activeSpawn.y,
             prog
           );
-          const rem = ((PHYSICS.ECHO_DELAY_TICKS - echoTick) * FIXED_DT).toFixed(1);
+          const rem = ((this.tuning.echoDelayTicks - echoTick) * FIXED_DT).toFixed(1);
           echoStatus = `ECHO: ${rem}s`;
         } else {
-          if (echoTick === PHYSICS.ECHO_DELAY_TICKS) {
-            this.paradoxEcho.activate(this.level.playerSpawn.x, this.level.playerSpawn.y);
+          if (echoTick === this.tuning.echoDelayTicks) {
+            this.paradoxEcho.activate(this.activeSpawn.x, this.activeSpawn.y);
             sfx.playEchoSpawn();
           }
-          const echoFrame = this.recordedFrames[echoTick - PHYSICS.ECHO_DELAY_TICKS];
+          const echoFrame = this.recordedFrames[echoTick - this.tuning.echoDelayTicks];
           if (echoFrame) {
             this.paradoxEcho.stepFrame(echoFrame, FIXED_DT);
           }
@@ -484,7 +536,7 @@ export class GameScene extends Phaser.Scene {
 
         if (this.prevGhostEcho && this.previousAttemptFrames.length > 0) {
           if (echoTick === 0) {
-            this.prevGhostEcho.activate(this.level.playerSpawn.x, this.level.playerSpawn.y);
+            this.prevGhostEcho.activate(this.activeSpawn.x, this.activeSpawn.y);
           }
           if (echoTick < this.previousAttemptFrames.length) {
             this.prevGhostEcho.stepFrame(this.previousAttemptFrames[echoTick], FIXED_DT);
@@ -494,10 +546,63 @@ export class GameScene extends Phaser.Scene {
         }
       }
     }
+    // Check mid-level checkpoints in MEDIUM mode
+    for (const cpv of this.checkpointVisuals) {
+      if (cpv.activated) continue;
+      const cp = cpv.def;
+      if (
+        pb.right >= cp.x - 16 &&
+        pb.left <= cp.x + 16 &&
+        Math.abs(this.player.y - cp.y) < 48
+      ) {
+        cpv.activated = true;
+        this.activatedCheckpointIndex = Math.max(this.activatedCheckpointIndex, cp.index);
+        this.activeSpawn = { x: cp.x, y: cp.y };
+        this.checkpointCrystalCollected = this.attemptCrystalCollected;
+        this.previousAttemptFrames = [];
+        this.drawCheckpointBeacon(cpv);
+        sfx.playCheckpoint();
+        const burst = this.add.particles(cp.x, cp.y - 16, 'pixel-dot', {
+          lifespan: 360,
+          speed: { min: 45, max: 165 },
+          scale: { start: 1.5, end: 0 },
+          alpha: { start: 1, end: 0 },
+          tint: [PALETTE.PORTAL_A, PALETTE.EXIT_GOLD, PALETTE.WHITE],
+          quantity: 14,
+          emitting: false,
+        });
+        burst.setDepth(30).explode(14);
+        this.time.delayedCall(420, () => burst.destroy());
+        const toast = this.add
+          .text(cp.x, cp.y - 52, `CHECKPOINT ${cp.index}/${this.checkpointVisuals.length} SAVED!`, {
+            fontFamily: 'monospace',
+            fontSize: '12px',
+            color: '#ffe66d',
+            fontStyle: 'bold',
+            stroke: '#06171b',
+            strokeThickness: 4,
+          })
+          .setOrigin(0.5)
+          .setDepth(50);
+        this.tweens.add({
+          targets: toast,
+          y: toast.y - 24,
+          alpha: 0,
+          duration: 1400,
+          ease: 'Quad.easeOut',
+          onComplete: () => toast.destroy(),
+        });
+      }
+    }
+
     if (this.level.quietHome) {
       statusBadge = 'HOME  •  NO TWIST  •  QUIET';
-    } else if (this.level.ruleTwist === 'CHAOS') {
-      const parts: string[] = [];
+    } else {
+      const modeTag =
+        this.tuning.checkpointsEnabled && this.checkpointVisuals.length > 0
+          ? `MED • CP ${this.activatedCheckpointIndex}/${this.checkpointVisuals.length}`
+          : this.tuning.label;
+      const parts: string[] = [modeTag];
       if (echoStatus) parts.push(echoStatus);
       if (this.level.gravityZones && this.level.gravityZones.length > 0) {
         parts.push(this.player.move.gravityDir === -1 ? 'GRAV: ▲' : 'GRAV: ▼');
@@ -506,13 +611,6 @@ export class GameScene extends Phaser.Scene {
         parts.push(this.player.move.sizeMode === 'MINI' ? 'SIZE: ◆ MINI' : 'SIZE: ▣ NORM');
       }
       statusBadge = parts.join('  |  ');
-    } else if (echoStatus) {
-      statusBadge = echoStatus;
-    } else if (this.level.ruleTwist === 'GRAVITY_FLIP') {
-      statusBadge =
-        this.player.move.gravityDir === -1 ? 'GRAV: ▲ INVERTED' : 'GRAV: ▼ NORMAL';
-    } else if (this.level.ruleTwist === 'MINI_SIZE') {
-      statusBadge = this.player.move.sizeMode === 'MINI' ? 'SIZE: ◆ MINI' : 'SIZE: ▣ NORMAL';
     }
 
     this.player.snapshotPrevBounds();
@@ -565,22 +663,26 @@ export class GameScene extends Phaser.Scene {
   private resetAttempt(showQuip: boolean): void {
     this.attemptTick = 0;
     this.deathFreezeTicks = 0;
-    this.attemptCrystalCollected = false;
-    this.crystalSprite.setVisible(true);
+    this.attemptCrystalCollected = this.checkpointCrystalCollected;
+    this.crystalSprite.setVisible(!this.attemptCrystalCollected);
 
     this.portals.reset();
     this.enemies.reset();
     this.recordedFrames = [];
     this.echoTimelineStarted = false;
-    this.paradoxEcho?.reset(this.level.playerSpawn.x, this.level.playerSpawn.y);
-    this.prevGhostEcho?.reset(this.level.playerSpawn.x, this.level.playerSpawn.y);
-    this.player.reset(this.level.playerSpawn.x, this.level.playerSpawn.y, this.level.startSize ?? 'NORMAL');
+    this.paradoxEcho?.reset(this.activeSpawn.x, this.activeSpawn.y);
+    this.prevGhostEcho?.reset(this.activeSpawn.x, this.activeSpawn.y);
+    this.player.reset(
+      this.activeSpawn.x,
+      this.activeSpawn.y,
+      this.activatedCheckpointIndex > 0 ? 'NORMAL' : (this.level.startSize ?? 'NORMAL')
+    );
     this.hazards.updateAtTick(0);
     this.gravityZones?.updateAtTick(0);
     this.sizeZones?.updateAtTick(0);
     this.inputCtrl.clearLatches();
 
-    this.cameras.main.centerOn(this.level.playerSpawn.x + 110, this.level.playerSpawn.y - 20);
+    this.cameras.main.centerOn(this.activeSpawn.x + 110, this.activeSpawn.y - 20);
 
     if (showQuip) {
       const quip =
@@ -592,11 +694,11 @@ export class GameScene extends Phaser.Scene {
       } else {
         this.lastQuipIndex = quip.index;
       }
-      // Show in-world above spawn runway so grandpa runs immediately with ZERO delay!
+      // Show in-world above active respawn point so grandpa runs immediately with ZERO delay!
       this.dialogue.show(
         this,
-        this.level.playerSpawn.x + 48,
-        this.level.playerSpawn.y - 36,
+        this.activeSpawn.x + 48,
+        this.activeSpawn.y - 36,
         quip
       );
     } else {
@@ -609,29 +711,48 @@ export class GameScene extends Phaser.Scene {
       true,
       false,
       false,
-      false,
+      this.attemptCrystalCollected,
       0,
       this.getInitialStatusBadge()
     );
   }
 
+  private drawCheckpointBeacon(visual: CheckpointVisual): void {
+    const { def, gfx, glow, activated } = visual;
+    gfx.clear();
+    const baseY = def.y + 16;
+    // Recessed metallic pedestal
+    gfx.fillStyle(PALETTE.UI_BG, 1);
+    gfx.lineStyle(1, PALETTE.TILE_HIGHLIGHT, 0.9);
+    gfx.fillRect(def.x - 10, baseY - 6, 20, 6);
+    gfx.strokeRect(def.x - 10, baseY - 6, 20, 6);
+    // Vertical mast
+    gfx.fillStyle(activated ? PALETTE.EXIT_GOLD : PALETTE.PANEL_BORDER, 0.95);
+    gfx.fillRect(def.x - 2, baseY - 38, 4, 32);
+    // Floating beacon ring / flag
+    gfx.fillStyle(activated ? PALETTE.EXIT_GOLD : PALETTE.PORTAL_A, 1);
+    gfx.fillCircle(def.x, baseY - 40, 7);
+    gfx.fillStyle(PALETTE.WHITE, 0.95);
+    gfx.fillCircle(def.x, baseY - 40, 3);
+    glow.setTint(activated ? PALETTE.EXIT_GOLD : PALETTE.PORTAL_A);
+    glow.setAlpha(activated ? 0.36 : 0.16);
+  }
+
   private getInitialStatusBadge(): string | null {
     if (this.level.quietHome) return 'HOME  •  NO TWIST  •  QUIET';
-    if (this.level.ruleTwist === 'ECHO_CLONE') return 'ECHO: MOVE TO START';
-    if (this.level.ruleTwist === 'GRAVITY_FLIP') return 'GRAV: ▼ NORMAL';
-    if (this.level.ruleTwist === 'MINI_SIZE') {
-      return this.level.startSize === 'MINI' ? 'SIZE: ◆ MINI' : 'SIZE: ▣ NORMAL';
+    const modeTag =
+      this.tuning.checkpointsEnabled && this.checkpointVisuals.length > 0
+        ? `MED • CP ${this.activatedCheckpointIndex}/${this.checkpointVisuals.length}`
+        : this.tuning.label;
+    const parts: string[] = [modeTag];
+    if (this.level.ruleTwist === 'ECHO_CLONE' || (this.level.ruleTwist === 'CHAOS' && this.level.enableEcho !== false)) {
+      parts.push('ECHO: MOVE TO START');
     }
-    if (this.level.ruleTwist === 'CHAOS') {
-      const parts: string[] = [];
-      if (this.level.enableEcho !== false) parts.push('ECHO: MOVE TO START');
-      if (this.level.gravityZones && this.level.gravityZones.length > 0) parts.push('GRAV: ▼');
-      if (this.level.sizeZones && this.level.sizeZones.length > 0) {
-        parts.push(this.level.startSize === 'MINI' ? 'SIZE: ◆ MINI' : 'SIZE: ▣ NORM');
-      }
-      return parts.join('  |  ');
+    if (this.level.gravityZones && this.level.gravityZones.length > 0) parts.push('GRAV: ▼');
+    if (this.level.sizeZones && this.level.sizeZones.length > 0) {
+      parts.push(this.level.startSize === 'MINI' ? 'SIZE: ◆ MINI' : 'SIZE: ▣ NORM');
     }
-    return null;
+    return parts.join('  |  ');
   }
 
   private completeLevel(): void {
@@ -677,6 +798,11 @@ export class GameScene extends Phaser.Scene {
     this.portals?.destroy();
     this.enemies?.destroy();
     this.hazards?.destroy();
+    for (const cpv of this.checkpointVisuals) {
+      cpv.gfx.destroy();
+      cpv.glow.destroy();
+    }
+    this.checkpointVisuals = [];
     this.gravityZones?.destroy();
     this.sizeZones?.destroy();
     this.paradoxEcho?.destroy();
@@ -706,6 +832,9 @@ export class GameScene extends Phaser.Scene {
         echoTimelineStarted: this.echoTimelineStarted,
         gravityDir: this.player.move.gravityDir,
         sizeMode: this.player.move.sizeMode,
+        difficulty: this.difficulty,
+        checkpointIndex: this.activatedCheckpointIndex,
+        checkpointCount: this.checkpointVisuals.length,
         lastDeathCause: this.lastDeathCause,
       }),
       feedInputs: (inputs: TickInput[]) => {

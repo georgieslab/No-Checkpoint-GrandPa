@@ -2,7 +2,7 @@
 
 **Play online (GitHub Pages):** https://georgieslab.github.io/No-Checkpoint-GrandPa/
 
-A private 2D dimension-hopping **precision platformer**. Hard by default. One hit, zero checkpoints, instant respawn (`< 0.5s`), escalating earpiece panic from your grandson, and side-by-side rivalry records between **Georgie** and **René**.
+A private 2D dimension-hopping **precision platformer**. **MEDIUM mode is the default** across all 30 levels (with **2 safe mid-level Checkpoints per level**, generous jumps/dashes, forgiving portal magnet snapping, slower hazards & a `6.0s` Echo delay), plus a one-key **`[H]` toggle for HARD (Classic)** mode (zero checkpoints, tighter timing). Instant respawn (`< 0.5s`), escalating earpiece panic from your grandson, and side-by-side rivalry records between **Georgie** and **René**.
 
 ## Quick Start
 
@@ -111,7 +111,8 @@ World 5 mixes **TIME (Echo)**, **GRAVITY**, and **SIZE** twists (with Echo clone
 | `Right Click` | Place **Portal B** (neon lime) on riveted portal panels (context menu disabled) |
 | `Shift` or `Middle Mouse` | 8-way air-dash (1 charge, recharges on landing) |
 | `M` | Toggle procedural synth audio & SFX |
-| `R` | Instant restart (counts as an attempt after leaving spawn pad) |
+| `H` | Toggle difficulty: **MEDIUM (default, 2 checkpoints)** / **HARD (classic)** |
+| `R` | Instant restart (at active checkpoint in Medium, or level start in Hard) |
 | `Q` / `E` | Switch between Worlds 1–5 on Level Select |
 | `Esc` | Back to Level Select / Profile Select |
 | `F11` / `Alt+Enter` | Toggle fullscreen (Windows `.exe` desktop app) |

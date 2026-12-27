@@ -7,6 +7,7 @@ import {
   getWorldIndexForLevel,
   WORLDS,
 } from '../levels/index.ts';
+import { loadDifficulty, toggleDifficulty } from '../state/difficulty.ts';
 import {
   computeCampaignRivalryVerdict,
   computeLevelRivalryVerdict,
@@ -343,15 +344,18 @@ export class LevelSelectScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
+    const diffMode = loadDifficulty();
+    const diffLabel = diffMode === 'medium' ? 'MEDIUM (2 CP)' : 'HARD';
     this.add
       .text(
         GAME_WIDTH / 2,
         512,
-        '[ENTER] PLAY  •  [Q/E] WORLD  •  [1-6] QUICK  •  [TAB] RIVAL  •  [M] AUDIO  •  [ESC] PROFILES',
+        `[ENTER] PLAY  •  [Q/E] WORLD  •  [H] MODE: ${diffLabel}  •  [TAB] RIVAL  •  [M] AUDIO  •  [ESC] BACK`,
         {
           fontFamily: 'monospace',
-          fontSize: '11px',
-          color: '#87b2bc',
+          fontSize: '10px',
+          color: diffMode === 'medium' ? PALETTE.PORTAL_B_CSS : PALETTE.HOT_CORAL_CSS,
+          fontStyle: 'bold',
         }
       )
       .setOrigin(0.5);
@@ -387,6 +391,15 @@ export class LevelSelectScene extends Phaser.Scene {
 
     kb.once('keydown-ENTER', () => this.launchLevel(this.selectedIndex));
     kb.once('keydown-SPACE', () => this.launchLevel(this.selectedIndex));
+    kb.once('keydown-H', () => {
+      sfx.playHover();
+      toggleDifficulty();
+      this.scene.restart({
+        profileId: this.profileId,
+        worldIdx: this.worldIdx,
+        selectedLevelId: world.levels[this.selectedIndex].id,
+      });
+    });
     kb.on('keydown-M', () => sfx.toggleMute());
 
     kb.once('keydown-TAB', (ev: KeyboardEvent) => {

@@ -184,11 +184,13 @@ export class Hud {
       const badgeColor =
         echoStatus.includes('HOME') || echoStatus.includes('MINI')
           ? '#ffd166'
-          : echoStatus.includes('INVERTED')
-            ? '#c77dff'
-            : echoStatus.includes('LIVE')
-              ? PALETTE.HOT_CORAL_CSS
-              : '#8be8ee';
+          : echoStatus.includes('LIVE')
+            ? PALETTE.HOT_CORAL_CSS
+            : echoStatus.includes('INVERTED')
+              ? '#c77dff'
+              : echoStatus.includes('MED')
+                ? PALETTE.PORTAL_B_CSS
+                : '#8be8ee';
       this.echoBadge.setColor(badgeColor);
     } else {
       this.echoBadge.setVisible(false);

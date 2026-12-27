@@ -4,6 +4,7 @@ import { ensureWelcomeArtTextures } from '../art/welcomeArt.ts';
 import { sfx } from '../audio/sfx.ts';
 import { GAME_HEIGHT, GAME_WIDTH, PALETTE } from '../constants.ts';
 import { ALL_LEVEL_IDS } from '../levels/index.ts';
+import { loadDifficulty, toggleDifficulty } from '../state/difficulty.ts';
 import {
   computeCampaignRivalryVerdict,
   loadProfiles,
@@ -107,20 +108,48 @@ export class ProfileSelectScene extends Phaser.Scene {
         .setOrigin(0.5);
     }
 
-    // Compact rivalry status strip
+    const difficulty = loadDifficulty();
+    const isMedium = difficulty === 'medium';
+
+    // Compact rivalry status strip (left) + interactive Difficulty Toggle pill (right)
     const strip = this.add.graphics();
     strip.fillStyle(PALETTE.UI_BG, 0.94);
     strip.lineStyle(1, PALETTE.PORTAL_A, 0.78);
-    strip.fillRoundedRect(GAME_WIDTH / 2 - 340, 80, 680, 23, 4);
-    strip.strokeRoundedRect(GAME_WIDTH / 2 - 340, 80, 680, 23, 4);
+    strip.fillRoundedRect(32, 80, 658, 23, 4);
+    strip.strokeRoundedRect(32, 80, 658, 23, 4);
     this.add
-      .text(GAME_WIDTH / 2, 91.5, `5 WORLDS  •  30 DIMENSIONS   |   ${verdict.headline}`, {
+      .text(361, 91.5, `5 WORLDS  •  30 DIMENSIONS   |   ${verdict.headline}`, {
         fontFamily: 'monospace',
         fontSize: '11px',
         color: verdict.winner ? '#ffe66d' : '#dff2f4',
         fontStyle: 'bold',
       })
       .setOrigin(0.5);
+
+    const diffColor = isMedium ? PALETTE.PORTAL_B : PALETTE.HOT_CORAL;
+    const diffCss = isMedium ? PALETTE.PORTAL_B_CSS : PALETTE.HOT_CORAL_CSS;
+    strip.fillStyle(PALETTE.UI_BG, 0.96);
+    strip.lineStyle(2, diffColor, 0.95);
+    strip.fillRoundedRect(706, 80, 222, 23, 4);
+    strip.strokeRoundedRect(706, 80, 222, 23, 4);
+    this.add
+      .text(817, 91.5, `[H] MODE: ${isMedium ? 'MEDIUM (2 CP)' : 'HARD (CLASSIC)'}`, {
+        fontFamily: 'monospace',
+        fontSize: '10px',
+        color: diffCss,
+        fontStyle: 'bold',
+      })
+      .setOrigin(0.5);
+    this.add
+      .zone(817, 91.5, 222, 23)
+      .setInteractive({ useHandCursor: true })
+      .on('pointerdown', (p: Phaser.Input.Pointer) => {
+        if (p.button === 0) {
+          sfx.playHover();
+          toggleDifficulty();
+          this.scene.restart();
+        }
+      });
 
     // ================= HERO ART + PROFILE CARDS ROW (y = 112..258) =================
     this.buildPortraitFrame(
@@ -190,11 +219,13 @@ export class ProfileSelectScene extends Phaser.Scene {
       .text(
         cx,
         panelY + 15,
-        'HOW TO PLAY & CONTROLS   •   HARD BY DEFAULT   •   ZERO CHECKPOINTS, INSTANT RESPAWN',
+        isMedium
+          ? 'HOW TO PLAY & CONTROLS   •   MEDIUM MODE (2 CHECKPOINTS)   •   PRESS [H] FOR HARD'
+          : 'HOW TO PLAY & CONTROLS   •   HARD MODE (ZERO CHECKPOINTS)   •   PRESS [H] FOR MEDIUM',
         {
           fontFamily: 'monospace',
           fontSize: '11px',
-          color: PALETTE.PORTAL_A_CSS,
+          color: isMedium ? PALETTE.PORTAL_B_CSS : PALETTE.HOT_CORAL_CSS,
           fontStyle: 'bold',
         }
       )
@@ -342,6 +373,11 @@ export class ProfileSelectScene extends Phaser.Scene {
     kb.once('keydown-ONE', () => this.launchProfile('georgie'));
     kb.once('keydown-TWO', () => this.launchProfile('rene'));
     kb.on('keydown-M', () => sfx.toggleMute());
+    kb.once('keydown-H', () => {
+      sfx.playHover();
+      toggleDifficulty();
+      this.scene.restart();
+    });
     kb.on('keydown-LEFT', () => {
       this.selected = 'georgie';
       this.refreshSelectionBorders();

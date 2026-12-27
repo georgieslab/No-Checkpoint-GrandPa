@@ -392,7 +392,7 @@ export function computeCampaignRivalryVerdict(
   if (georgie.clearedCount === 0 && rene.clearedCount === 0) {
     return {
       winner: null,
-      headline: 'WORLD 1: NO SURVIVORS YET — GEORGIE UP FIRST!',
+      headline: 'CAMPAIGN: NO SURVIVORS YET — GEORGIE UP FIRST!',
       georgie,
       rene,
     };
@@ -407,7 +407,7 @@ export function computeCampaignRivalryVerdict(
     const lead = byCleared === 'georgie' ? georgie.clearedCount : rene.clearedCount;
     return {
       winner: byCleared,
-      headline: `${name} LEADS WORLD 1 — ${lead}/${levelIds.length} DIMENSIONS CLEARED!`,
+      headline: `${name} LEADS — ${lead}/${levelIds.length} DIMENSIONS CLEARED!`,
       georgie,
       rene,
     };
@@ -418,7 +418,7 @@ export function computeCampaignRivalryVerdict(
     const name = byCrowns === 'georgie' ? 'GEORGIE' : 'RENÉ';
     return {
       winner: byCrowns,
-      headline: `${name} LEADS WORLD 1 — ${georgie.crowns} TO ${rene.crowns} CROWNS!`,
+      headline: `${name} LEADS — ${georgie.crowns} TO ${rene.crowns} CROWNS!`,
       georgie,
       rene,
     };
@@ -429,7 +429,7 @@ export function computeCampaignRivalryVerdict(
     const name = byCrystals === 'georgie' ? 'GEORGIE' : 'RENÉ';
     return {
       winner: byCrystals,
-      headline: `${name} LEADS WORLD 1 — CRYSTAL TIEBREAKER!`,
+      headline: `${name} LEADS — CRYSTAL TIEBREAKER!`,
       georgie,
       rene,
     };
@@ -439,7 +439,7 @@ export function computeCampaignRivalryVerdict(
     if (georgie.totalBestTimeMs < rene.totalBestTimeMs) {
       return {
         winner: 'georgie',
-        headline: 'GEORGIE LEADS WORLD 1 — FASTER TOTAL TIME!',
+        headline: 'GEORGIE LEADS — FASTER TOTAL TIME!',
         georgie,
         rene,
       };
@@ -447,7 +447,7 @@ export function computeCampaignRivalryVerdict(
     if (rene.totalBestTimeMs < georgie.totalBestTimeMs) {
       return {
         winner: 'rene',
-        headline: 'RENÉ LEADS WORLD 1 — FASTER TOTAL TIME!',
+        headline: 'RENÉ LEADS — FASTER TOTAL TIME!',
         georgie,
         rene,
       };
@@ -456,7 +456,7 @@ export function computeCampaignRivalryVerdict(
 
   return {
     winner: 'tie',
-    headline: `WORLD 1 TIED — ${georgie.crowns} TO ${rene.crowns} CROWNS!`,
+    headline: `CAMPAIGN TIED — ${georgie.crowns} TO ${rene.crowns} CROWNS!`,
     georgie,
     rene,
   };

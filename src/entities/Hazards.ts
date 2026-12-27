@@ -1,8 +1,10 @@
 import Phaser from 'phaser';
 import { PALETTE, TILE_SIZE } from '../constants.ts';
+import { MEDIUM_TUNING, type DifficultyTuning } from '../state/difficulty.ts';
 import type { HazardDef, MovingSawDef, SpikeStripDef, TimedLaserDef } from '../types/level.ts';
 import {
   aabbOverlap,
+  getLaserCycleParams,
   getLaserHitbox,
   getLaserPhaseAtTick,
   getSawHitboxAtTick,
@@ -24,8 +26,14 @@ export class HazardManager {
   private readonly trackGraphics: Phaser.GameObjects.Graphics;
   private readonly laserGraphics: Phaser.GameObjects.Graphics;
   private readonly staticObjects: Phaser.GameObjects.GameObject[] = [];
+  private readonly tuning: DifficultyTuning;
 
-  constructor(scene: Phaser.Scene, hazards: readonly HazardDef[]) {
+  constructor(
+    scene: Phaser.Scene,
+    hazards: readonly HazardDef[],
+    tuning: DifficultyTuning = MEDIUM_TUNING
+  ) {
+    this.tuning = tuning;
     this.trackGraphics = scene.add.graphics().setDepth(4);
     this.laserGraphics = scene.add.graphics().setDepth(15);
 
@@ -41,7 +49,7 @@ export class HazardManager {
   }
 
   private addSpikes(scene: Phaser.Scene, spike: SpikeStripDef): void {
-    this.spikeBoxes.push(getSpikeStripHitbox(spike));
+    this.spikeBoxes.push(getSpikeStripHitbox(spike, this.tuning));
     const texKey =
       spike.orientation === 'UP'
         ? 'spikes-up'
@@ -76,7 +84,7 @@ export class HazardManager {
     this.trackGraphics.fillCircle(saw.x1, saw.y1, 2);
     this.trackGraphics.fillCircle(saw.x2, saw.y2, 2);
 
-    const start = getSawPositionAtTick(saw, 0);
+    const start = getSawPositionAtTick(saw, 0, this.tuning);
     const glow = scene.add
       .image(start.x, start.y, 'glow-soft')
       .setScale(1.25)
@@ -98,14 +106,14 @@ export class HazardManager {
 
   updateAtTick(attemptTick: number): void {
     for (const s of this.saws) {
-      const pos = getSawPositionAtTick(s.def, attemptTick);
+      const pos = getSawPositionAtTick(s.def, attemptTick, this.tuning);
       s.sprite.setPosition(pos.x, pos.y);
       s.glow.setPosition(pos.x, pos.y);
     }
 
     this.laserGraphics.clear();
     for (const laser of this.lasers) {
-      const phase = getLaserPhaseAtTick(laser, attemptTick);
+      const phase = getLaserPhaseAtTick(laser, attemptTick, this.tuning);
       if (phase === 'OFF') {
         this.laserGraphics.lineStyle(1, PALETTE.PANEL_BORDER, 0.25);
         this.laserGraphics.lineBetween(laser.x1, laser.y1, laser.x2, laser.y2);
@@ -115,9 +123,9 @@ export class HazardManager {
         this.laserGraphics.lineBetween(laser.x1, laser.y1, laser.x2, laser.y2);
 
         // Converging telegraph charge rings at both emitters
-        const c = (((attemptTick + (laser.phaseTicks ?? 0)) % laser.periodTicks) + laser.periodTicks) % laser.periodTicks;
-        const offTicks = Math.max(0, laser.periodTicks - laser.onTicks - laser.warnTicks);
-        const progress = Math.min(1, Math.max(0, (c - offTicks) / Math.max(1, laser.warnTicks)));
+        const cycle = getLaserCycleParams(laser, this.tuning);
+        const c = (((attemptTick + cycle.phaseTicks) % cycle.periodTicks) + cycle.periodTicks) % cycle.periodTicks;
+        const progress = Math.min(1, Math.max(0, (c - cycle.offTicks) / Math.max(1, cycle.warnTicks)));
         const r = 16 - progress * 10;
         this.laserGraphics.lineStyle(1.5, PALETTE.HOT_CORAL_LIGHT, 0.8);
         this.laserGraphics.strokeCircle(laser.x1, laser.y1, r);
@@ -140,10 +148,10 @@ export class HazardManager {
       if (aabbOverlap(playerBounds, box)) return true;
     }
     for (const s of this.saws) {
-      if (aabbOverlap(playerBounds, getSawHitboxAtTick(s.def, attemptTick))) return true;
+      if (aabbOverlap(playerBounds, getSawHitboxAtTick(s.def, attemptTick, this.tuning))) return true;
     }
     for (const laser of this.lasers) {
-      if (getLaserPhaseAtTick(laser, attemptTick) === 'ON') {
+      if (getLaserPhaseAtTick(laser, attemptTick, this.tuning) === 'ON') {
         if (aabbOverlap(playerBounds, getLaserHitbox(laser))) return true;
       }
     }

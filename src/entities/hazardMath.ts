@@ -1,4 +1,5 @@
 import { TILE_SIZE } from '../constants.ts';
+import { HARD_TUNING, type DifficultyTuning } from '../state/difficulty.ts';
 import type { MovingSawDef, SpikeStripDef, TimedLaserDef } from '../types/level.ts';
 
 export interface Aabb {
@@ -18,46 +19,56 @@ export function aabbOverlap(a: Aabb, b: Aabb): boolean {
  * Forgiving spike hitbox: visual spikes are 32x16 per tile; hitbox is inset 5px on strip ends
  * and trimmed 6px from sharp tips so near-misses feel fair, never cheap.
  */
-export function getSpikeStripHitbox(spike: SpikeStripDef): Aabb {
+export function getSpikeStripHitbox(
+  spike: SpikeStripDef,
+  tuning: DifficultyTuning = HARD_TUNING
+): Aabb {
   const x = spike.tx * TILE_SIZE;
   const y = spike.ty * TILE_SIZE;
   const span = spike.count * TILE_SIZE;
+  const endInset = tuning.spikeEndInset;
+  const tipTrim = tuning.spikeTipTrim;
 
   switch (spike.orientation) {
     case 'UP':
       return {
-        left: x + 5,
-        right: x + span - 5,
-        top: y + 22,
+        left: x + endInset,
+        right: x + span - endInset,
+        top: y + 16 + tipTrim,
         bottom: y + TILE_SIZE,
       };
     case 'DOWN':
       return {
-        left: x + 5,
-        right: x + span - 5,
+        left: x + endInset,
+        right: x + span - endInset,
         top: y,
-        bottom: y + 10,
+        bottom: y + Math.max(4, 16 - tipTrim),
       };
     case 'LEFT':
       return {
-        left: x + 22,
+        left: x + 16 + tipTrim,
         right: x + TILE_SIZE,
-        top: y + 5,
-        bottom: y + span - 5,
+        top: y + endInset,
+        bottom: y + span - endInset,
       };
     case 'RIGHT':
       return {
         left: x,
-        right: x + 10,
-        top: y + 5,
-        bottom: y + span - 5,
+        right: x + Math.max(4, 16 - tipTrim),
+        top: y + endInset,
+        bottom: y + span - endInset,
       };
   }
 }
 
-export function getSawPositionAtTick(saw: MovingSawDef, tick: number): { x: number; y: number } {
-  const phase = saw.phaseTicks ?? 0;
-  const t = (((tick + phase) % saw.periodTicks) + saw.periodTicks) % saw.periodTicks / saw.periodTicks;
+export function getSawPositionAtTick(
+  saw: MovingSawDef,
+  tick: number,
+  tuning: DifficultyTuning = HARD_TUNING
+): { x: number; y: number } {
+  const period = Math.max(20, Math.round(saw.periodTicks * tuning.sawPeriodMult));
+  const phase = Math.round((saw.phaseTicks ?? 0) * tuning.sawPeriodMult);
+  const t = (((tick + phase) % period) + period) % period / period;
   const u = 0.5 - 0.5 * Math.cos(2 * Math.PI * t);
   return {
     x: saw.x1 + (saw.x2 - saw.x1) * u,
@@ -66,24 +77,44 @@ export function getSawPositionAtTick(saw: MovingSawDef, tick: number): { x: numb
 }
 
 /**
- * Visual saw is 30px diameter; forgiving lethal core is 18x18 centered.
+ * Visual saw is 30px diameter; forgiving lethal core scales with active difficulty.
  */
-export function getSawHitboxAtTick(saw: MovingSawDef, tick: number): Aabb {
-  const pos = getSawPositionAtTick(saw, tick);
+export function getSawHitboxAtTick(
+  saw: MovingSawDef,
+  tick: number,
+  tuning: DifficultyTuning = HARD_TUNING
+): Aabb {
+  const pos = getSawPositionAtTick(saw, tick, tuning);
+  const half = tuning.sawHalfHitbox;
   return {
-    left: pos.x - 9,
-    right: pos.x + 9,
-    top: pos.y - 9,
-    bottom: pos.y + 9,
+    left: pos.x - half,
+    right: pos.x + half,
+    top: pos.y - half,
+    bottom: pos.y + half,
   };
 }
 
-export function getLaserPhaseAtTick(laser: TimedLaserDef, tick: number): LaserPhase {
-  const phase = laser.phaseTicks ?? 0;
-  const c = (((tick + phase) % laser.periodTicks) + laser.periodTicks) % laser.periodTicks;
-  const offTicks = Math.max(0, laser.periodTicks - laser.onTicks - laser.warnTicks);
+export function getLaserCycleParams(
+  laser: TimedLaserDef,
+  tuning: DifficultyTuning = HARD_TUNING
+): { periodTicks: number; onTicks: number; warnTicks: number; offTicks: number; phaseTicks: number } {
+  const periodTicks = Math.max(40, Math.round(laser.periodTicks * tuning.laserPeriodMult));
+  const onTicks = Math.max(12, Math.round(laser.onTicks * tuning.laserOnMult));
+  const warnTicks = laser.warnTicks + tuning.laserWarnBonusTicks;
+  const offTicks = Math.max(0, periodTicks - onTicks - warnTicks);
+  const phaseTicks = Math.round((laser.phaseTicks ?? 0) * tuning.laserPeriodMult);
+  return { periodTicks, onTicks, warnTicks, offTicks, phaseTicks };
+}
+
+export function getLaserPhaseAtTick(
+  laser: TimedLaserDef,
+  tick: number,
+  tuning: DifficultyTuning = HARD_TUNING
+): LaserPhase {
+  const { periodTicks, warnTicks, offTicks, phaseTicks } = getLaserCycleParams(laser, tuning);
+  const c = (((tick + phaseTicks) % periodTicks) + periodTicks) % periodTicks;
   if (c < offTicks) return 'OFF';
-  if (c < offTicks + laser.warnTicks) return 'WARN';
+  if (c < offTicks + warnTicks) return 'WARN';
   return 'ON';
 }
 

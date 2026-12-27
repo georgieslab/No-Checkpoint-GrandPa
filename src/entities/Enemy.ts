@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { PALETTE, PHYSICS } from '../constants.ts';
+import { MEDIUM_TUNING, type DifficultyTuning } from '../state/difficulty.ts';
 import type { EnemySpawnDef } from '../types/level.ts';
 import { sfx } from '../audio/sfx.ts';
 import { aabbOverlap, type Aabb } from './hazardMath.ts';
@@ -17,9 +18,15 @@ interface EnemyInstance {
 export class EnemyManager {
   private readonly scene: Phaser.Scene;
   private readonly enemies: EnemyInstance[] = [];
+  private readonly tuning: DifficultyTuning;
 
-  constructor(scene: Phaser.Scene, defs: readonly EnemySpawnDef[]) {
+  constructor(
+    scene: Phaser.Scene,
+    defs: readonly EnemySpawnDef[],
+    tuning: DifficultyTuning = MEDIUM_TUNING
+  ) {
     this.scene = scene;
+    this.tuning = tuning;
     for (const def of defs) {
       const sprite = scene.add.sprite(def.x, def.y, 'enemy', 0).setDepth(19);
       sprite.setFlipY(Boolean(def.inverted));
@@ -51,7 +58,7 @@ export class EnemyManager {
   step(dt: number): void {
     for (const e of this.enemies) {
       if (!e.alive) continue;
-      e.x += e.dir * PHYSICS.ENEMY_SPEED * dt;
+      e.x += e.dir * this.tuning.enemySpeed * dt;
       if (e.x <= e.def.minX) {
         e.x = e.def.minX;
         e.dir = 1;
@@ -85,8 +92,10 @@ export class EnemyManager {
 
       const isInverted = Boolean(e.def.inverted);
       const stomped = isInverted
-        ? player.prevTop >= eb.bottom - 10 && player.move.vy <= 30
-        : player.prevBottom <= eb.top + 10 && player.move.vy >= -30;
+        ? player.prevTop >= eb.bottom - this.tuning.stompMarginPx &&
+          player.move.vy <= this.tuning.stompVyGrace
+        : player.prevBottom <= eb.top + this.tuning.stompMarginPx &&
+          player.move.vy >= -this.tuning.stompVyGrace;
 
       if (stomped) {
         e.alive = false;

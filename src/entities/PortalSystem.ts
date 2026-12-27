@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
-import { PALETTE, PHYSICS } from '../constants.ts';
+import { PALETTE } from '../constants.ts';
+import { MEDIUM_TUNING, type DifficultyTuning } from '../state/difficulty.ts';
 import type { Orientation, PortalPanelDef } from '../types/level.ts';
 import { sfx } from '../audio/sfx.ts';
 import type { Player } from './Player.ts';
@@ -16,6 +17,7 @@ export class PortalSystem {
   private readonly gridW: number;
   private readonly gridH: number;
   private readonly panels: readonly PortalPanelDef[];
+  private readonly tuning: DifficultyTuning;
 
   portalA: ActivePortal | null = null;
   portalB: ActivePortal | null = null;
@@ -38,13 +40,15 @@ export class PortalSystem {
     solidGrid: Uint8Array,
     gridW: number,
     gridH: number,
-    panels: readonly PortalPanelDef[]
+    panels: readonly PortalPanelDef[],
+    tuning: DifficultyTuning = MEDIUM_TUNING
   ) {
     this.scene = scene;
     this.solidGrid = solidGrid;
     this.gridW = gridW;
     this.gridH = gridH;
     this.panels = panels;
+    this.tuning = tuning;
 
     this.glowA = scene.add
       .image(0, 0, 'glow-soft')
@@ -107,7 +111,8 @@ export class PortalSystem {
       this.gridW,
       this.gridH,
       this.panels,
-      null
+      null,
+      this.tuning
     );
 
     // Dotted pixel sightline from gun to ray impact
@@ -214,7 +219,8 @@ export class PortalSystem {
       this.gridW,
       this.gridH,
       this.panels,
-      other
+      other,
+      this.tuning
     );
 
     if (!res.valid || !res.panelId || !res.orientation || res.portalX === undefined || res.portalY === undefined) {
@@ -316,7 +322,8 @@ export class PortalSystem {
 
     const prevBounds = player.getPrevBoundsAabb();
     const currBounds = player.getBoundsAabb();
-    const dashSpd = player.move.sizeMode === 'MINI' ? PHYSICS.MINI_DASH_SPEED : PHYSICS.DASH_SPEED;
+    const dashSpd =
+      player.move.sizeMode === 'MINI' ? this.tuning.miniDashSpeed : this.tuning.dashSpeed;
     const preStepVx =
       player.move.dashTicksLeft > 0 ? player.move.dashDirX * dashSpd : player.move.vx;
     const preStepVy =
@@ -330,7 +337,8 @@ export class PortalSystem {
       this.portalA,
       this.portalB,
       player.move.portalCooldownTicks,
-      player.move.gravityDir
+      player.move.gravityDir,
+      this.tuning
     );
 
     if (!warp) return false;

@@ -1,4 +1,5 @@
 import { PHYSICS, TILE_SIZE } from '../constants.ts';
+import { HARD_TUNING, type DifficultyTuning } from '../state/difficulty.ts';
 import { isPanelHorizontal, type Orientation, type PortalPanelDef } from '../types/level.ts';
 
 export interface ActivePortal {
@@ -80,10 +81,11 @@ function matchPanelAtHit(
   hitNx: number,
   hitNy: number,
   panels: readonly PortalPanelDef[],
-  otherPortal: ActivePortal | null
+  otherPortal: ActivePortal | null,
+  tuning: DifficultyTuning
 ): { valid: boolean; panelId?: string; orientation?: Orientation; portalX?: number; portalY?: number } {
   const halfSpan = PHYSICS.PORTAL_SPAN / 2;
-  const edgeEps = 6; // slight corner forgiveness when grazing panel edges
+  const edgeEps = tuning.portalEdgeEps;
 
   for (const panel of panels) {
     const n = orientationToNormal(panel.orientation);
@@ -149,7 +151,8 @@ export function castPortalRay(
   gridW: number,
   gridH: number,
   panels: readonly PortalPanelDef[],
-  otherPortal: ActivePortal | null
+  otherPortal: ActivePortal | null,
+  tuning: DifficultyTuning = HARD_TUNING
 ): PortalRayResult {
   let dx = aimX - originX;
   let dy = aimY - originY;
@@ -209,7 +212,7 @@ export function castPortalRay(
       hitNy = -stepY;
     }
 
-    if (traveled > PHYSICS.MAX_PORTAL_RANGE) {
+    if (traveled > tuning.maxPortalRange) {
       break;
     }
 
@@ -220,7 +223,7 @@ export function castPortalRay(
   }
 
   if (!hit) {
-    const endDist = Math.min(traveled || PHYSICS.MAX_PORTAL_RANGE, PHYSICS.MAX_PORTAL_RANGE);
+    const endDist = Math.min(traveled || tuning.maxPortalRange, tuning.maxPortalRange);
     return {
       valid: false,
       hitX: originX + dx * endDist,
@@ -233,7 +236,7 @@ export function castPortalRay(
   const hitX = originX + dx * traveled;
   const hitY = originY + dy * traveled;
 
-  const match = matchPanelAtHit(hitX, hitY, hitNx, hitNy, panels, otherPortal);
+  const match = matchPanelAtHit(hitX, hitY, hitNx, hitNy, panels, otherPortal, tuning);
   if (match.valid) {
     return {
       valid: true,
@@ -264,7 +267,8 @@ function testEntry(
   preStepVy: number,
   inPortal: ActivePortal,
   outPortal: ActivePortal,
-  gravityDir: 1 | -1
+  gravityDir: 1 | -1,
+  tuning: DifficultyTuning
 ): TeleportResult | null {
   const nIn = orientationToNormal(inPortal.orientation);
   const nOut = orientationToNormal(outPortal.orientation);
@@ -279,7 +283,7 @@ function testEntry(
   const tangentDelta = inHorizontal
     ? Math.abs(currCenterX - inPortal.x)
     : Math.abs(currCenterY - inPortal.y);
-  if (tangentDelta > PHYSICS.PORTAL_ENTRY_HALF_SPAN) return null;
+  if (tangentDelta > tuning.portalEntryHalfSpan) return null;
 
   let prevEdgeDist: number;
   let currEdgeDist: number;
@@ -345,6 +349,15 @@ function testEntry(
     outVy = nOut.ny * exitSpeed;
   }
 
+  // On Medium mode, cap frantic downward-portal exit speed so dash-out-of-portal feels fair & readable
+  if (
+    outPortal.orientation === 'DOWN' &&
+    tuning.downPortalMaxExitVy !== null &&
+    outVy > tuning.downPortalMaxExitVy
+  ) {
+    outVy = tuning.downPortalMaxExitVy;
+  }
+
   return {
     teleported: true,
     entered: inPortal.type,
@@ -366,12 +379,13 @@ export function tryComputePortalTeleport(
   portalA: ActivePortal | null,
   portalB: ActivePortal | null,
   cooldownTicks: number,
-  gravityDir: 1 | -1 = 1
+  gravityDir: 1 | -1 = 1,
+  tuning: DifficultyTuning = HARD_TUNING
 ): TeleportResult | null {
   if (!portalA || !portalB || cooldownTicks > 0) return null;
 
   return (
-    testEntry(prevBounds, currBounds, preStepVx, preStepVy, portalA, portalB, gravityDir) ??
-    testEntry(prevBounds, currBounds, preStepVx, preStepVy, portalB, portalA, gravityDir)
+    testEntry(prevBounds, currBounds, preStepVx, preStepVy, portalA, portalB, gravityDir, tuning) ??
+    testEntry(prevBounds, currBounds, preStepVx, preStepVy, portalB, portalA, gravityDir, tuning)
   );
 }

@@ -15,7 +15,9 @@ import {
   type ActivePortal,
 } from '../src/entities/portalMath.ts';
 import { ALL_LEVELS } from '../src/levels/index.ts';
+import { computeLevelCheckpoints } from '../src/levels/checkpoints.ts';
 import { buildSolidGrid, validateLevel } from '../src/levels/validator.ts';
+import { HARD_TUNING, MEDIUM_TUNING, type DifficultyTuning } from '../src/state/difficulty.ts';
 import { aabbOverlap, getSpikeStripHitbox } from '../src/entities/hazardMath.ts';
 import { computeSafeResizedCenter } from '../src/entities/sizeMath.ts';
 
@@ -145,7 +147,8 @@ function simulateVerticalCatapult(
   outId: string,
   dropTiles: number,
   targetTopTy: number,
-  targetTx: number
+  targetTx: number,
+  tuning: DifficultyTuning = HARD_TUNING
 ): void {
   const pIn = lvl.portalPanels.find((p) => p.id === inId)!;
   const pOut = lvl.portalPanels.find((p) => p.id === outId)!;
@@ -168,13 +171,13 @@ function simulateVerticalCatapult(
         inp.dashJustPressed = true;
       }
     }
-    stepPlayerVelocity(s, inp, false, false, false, FIXED_DT);
+    stepPlayerVelocity(s, inp, false, false, false, FIXED_DT, tuning);
     cx += s.vx * FIXED_DT;
     cy += s.vy * FIXED_DT;
     const curr: Aabb = { left: cx - 8, right: cx + 8, top: cy - 13, bottom: cy + 13 };
 
     if (afterWarp < 0) {
-      const warp = tryComputePortalTeleport(prev, curr, s.vx, s.vy, portalA, portalB, s.portalCooldownTicks);
+      const warp = tryComputePortalTeleport(prev, curr, s.vx, s.vy, portalA, portalB, s.portalCooldownTicks, 1, tuning);
       if (warp) {
         cx = warp.centerX;
         cy = warp.centerY;
@@ -204,7 +207,8 @@ function simulateDashOutOfPortal(
   dir: 'RIGHT' | 'LEFT',
   safeLedgeTx: number,
   safeLedgeTy: number,
-  doDash: boolean
+  doDash: boolean,
+  tuning: DifficultyTuning = HARD_TUNING
 ): boolean {
   const pIn = lvl.portalPanels.find((p) => p.id === inId)!;
   const pOut = lvl.portalPanels.find((p) => p.id === outId)!;
@@ -224,13 +228,13 @@ function simulateDashOutOfPortal(
       else inp.left = true;
       if (doDash && afterWarp === 1) inp.dashJustPressed = true;
     }
-    stepPlayerVelocity(s, inp, false, false, false, FIXED_DT);
+    stepPlayerVelocity(s, inp, false, false, false, FIXED_DT, tuning);
     cx += s.vx * FIXED_DT;
     cy += s.vy * FIXED_DT;
     const curr: Aabb = { left: cx - 8, right: cx + 8, top: cy - 13, bottom: cy + 13 };
 
     if (afterWarp < 0) {
-      const warp = tryComputePortalTeleport(prev, curr, s.vx, s.vy, portalA, portalB, s.portalCooldownTicks);
+      const warp = tryComputePortalTeleport(prev, curr, s.vx, s.vy, portalA, portalB, s.portalCooldownTicks, 1, tuning);
       if (warp) {
         cx = warp.centerX;
         cy = warp.centerY;
@@ -256,7 +260,8 @@ function simulateVaultOverSpikeWall(
   outId: string,
   wallTx: number,
   balconyTy: number,
-  doDash: boolean
+  doDash: boolean,
+  tuning: DifficultyTuning = HARD_TUNING
 ): boolean {
   const pIn = lvl.portalPanels.find((p) => p.id === inId)!;
   const pOut = lvl.portalPanels.find((p) => p.id === outId)!;
@@ -278,13 +283,13 @@ function simulateVaultOverSpikeWall(
         inp.dashJustPressed = true;
       }
     }
-    stepPlayerVelocity(s, inp, false, false, false, FIXED_DT);
+    stepPlayerVelocity(s, inp, false, false, false, FIXED_DT, tuning);
     cx += s.vx * FIXED_DT;
     cy += s.vy * FIXED_DT;
     const curr: Aabb = { left: cx - 8, right: cx + 8, top: cy - 13, bottom: cy + 13 };
 
     if (afterWarp < 0) {
-      const warp = tryComputePortalTeleport(prev, curr, s.vx, s.vy, portalA, portalB, s.portalCooldownTicks);
+      const warp = tryComputePortalTeleport(prev, curr, s.vx, s.vy, portalA, portalB, s.portalCooldownTicks, 1, tuning);
       if (warp) {
         cx = warp.centerX;
         cy = warp.centerY;
@@ -649,6 +654,46 @@ const LEVEL_SIGHTLINES: Record<string, Array<[string, number, number]>> = {
   assert(grown.centerY + 13 === 192, `Expand must keep feet at 192 (got ${grown.centerY + 13})`);
   assert(grown.centerX - 8 >= 96, `Expand must nudge out of wall (left=${grown.centerX - 8})`);
   console.log('PASS: Size resize keeps feet planted and clears adjacent walls.');
+
+  // MEDIUM mode (new default) generous kinematics check
+  const smed = createInitialPlayerMoveState();
+  let medX = 0;
+  let medY = 0;
+  let medG = true;
+  let medWas = true;
+  let medMinY = 0;
+  let medStart = 0;
+  let medGap = 0;
+  for (let t = 0; t < 180; t++) {
+    const inp = createEmptyTickInput();
+    inp.right = true;
+    inp.jumpHeld = true;
+    if (t === 20) {
+      inp.jumpJustPressed = true;
+      medStart = medX;
+    }
+    stepPlayerVelocity(smed, inp, medG, medWas, false, FIXED_DT, MEDIUM_TUNING);
+    medWas = medG;
+    medX += smed.vx * FIXED_DT;
+    medY += smed.vy * FIXED_DT;
+    if (medY >= 0) {
+      if (t > 20 && medGap === 0 && medX > medStart) medGap = medX - medStart;
+      medY = 0;
+      smed.vy = 0;
+      medG = true;
+    } else {
+      medG = false;
+      if (medY < medMinY) medMinY = medY;
+    }
+  }
+  assert(-medMinY > 80, `MEDIUM jump height ${(-medMinY).toFixed(1)} must exceed 80px`);
+  assert(
+    medGap / TILE_SIZE >= 4.85,
+    `MEDIUM flat gap carry ${(medGap / TILE_SIZE).toFixed(2)} must be >= 4.85 tiles`
+  );
+  console.log(
+    `PASS: MEDIUM default kinematics maxJumpH=${(-medMinY).toFixed(1)}px, flatGapCarry=${(medGap / TILE_SIZE).toFixed(2)} tiles.`
+  );
 }
 
 for (const lvl of ALL_LEVELS) {
@@ -762,6 +807,7 @@ for (const lvl of ALL_LEVELS) {
     simulateHorizontalLaunch(lvl, 'p_launch2_in', 'p_launch2_out', 7, 13.5, 13);
     assert(!simulateDashOutOfPortal(lvl, 'p_dash1_in', 'p_dash1_out', 'RIGHT', 197, 21, false), 'L1 dash1 must kill w/o dash');
     assert(simulateDashOutOfPortal(lvl, 'p_dash1_in', 'p_dash1_out', 'RIGHT', 197, 21, true), 'L1 dash1 must clear w/ dash');
+    assert(simulateDashOutOfPortal(lvl, 'p_dash1_in', 'p_dash1_out', 'RIGHT', 197, 21, true, MEDIUM_TUNING), 'L1 dash1 must clear in MEDIUM mode');
     assert(!simulateDashOutOfPortal(lvl, 'p_final_in', 'p_final_out', 'RIGHT', 351, 21, false), 'L1 final must kill w/o dash');
     assert(simulateDashOutOfPortal(lvl, 'p_final_in', 'p_final_out', 'RIGHT', 351, 21, true), 'L1 final must clear w/ dash');
   } else if (lvl.id === 'dim-02-coolant-spillway') {
@@ -920,6 +966,14 @@ for (const lvl of ALL_LEVELS) {
     assert(!simulateDashOutOfPortal(lvl, 'p18_final_in', 'p18_final_out', 'RIGHT', 355, 21, false), 'L18 final must kill w/o dash');
     assert(simulateDashOutOfPortal(lvl, 'p18_final_in', 'p18_final_out', 'RIGHT', 355, 21, true), 'L18 final must clear w/ dash');
   }
+  }
+
+  // Verify checkpoint placement for MEDIUM mode (2 safe checkpoints on all 29 action levels, 0 on Home)
+  const cps = computeLevelCheckpoints(lvl, grid);
+  if (lvl.quietHome) {
+    assert(cps.length === 0, `[${lvl.id}] Quiet Home must have 0 checkpoints.`);
+  } else {
+    assert(cps.length === 2, `[${lvl.id}] Expected 2 safe checkpoints for MEDIUM mode, got ${cps.length}.`);
   }
 
   // Pacing check (75-100s clean-run estimate; quiet Home epilogue is exempt and verified hazard-free)
