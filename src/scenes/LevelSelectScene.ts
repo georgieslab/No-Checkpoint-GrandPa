@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { createParallaxBackdrop, type ParallaxBackdrop } from '../art/environment.ts';
+import { getWorldThemeForLevel, getWorldThemeForWorldIndex } from '../art/themes.ts';
 import { sfx } from '../audio/sfx.ts';
 import { GAME_HEIGHT, GAME_WIDTH, PALETTE } from '../constants.ts';
 import {
@@ -83,41 +84,23 @@ export class LevelSelectScene extends Phaser.Scene {
             : PALETTE.PORTAL_A_CSS;
     const cardSuffix = isChrono ? ' • ECHO' : isGrav ? ' • GRAV' : isMini ? ' • MINI' : isChaos ? ' • CHAOS' : '';
 
-    this.cameras.main.setBackgroundColor(PALETTE.BG_DEEP);
+    const worldTheme = getWorldThemeForWorldIndex(this.worldIdx);
+    this.cameras.main.setBackgroundColor(worldTheme.bgDeepHex);
     this.input.mouse?.disableContextMenu();
     this.game.canvas.style.cursor = 'default';
 
-    this.backdrop = createParallaxBackdrop(this);
-    if (isChrono) {
-      this.backdrop.far.setTint(0xcbe2ff);
-      this.backdrop.mid.setTint(0xcbe2ff);
-    } else if (isGrav) {
-      this.backdrop.far.setTint(0xe2d4ff);
-      this.backdrop.mid.setTint(0xe2d4ff);
-    } else if (isMini) {
-      this.backdrop.far.setTint(0xfff0c2);
-      this.backdrop.mid.setTint(0xfff0c2);
-    } else if (isChaos) {
-      this.backdrop.far.setTint(0xd2e8ff);
-      this.backdrop.mid.setTint(0xd2e8ff);
-    }
+    this.backdrop = createParallaxBackdrop(this, worldTheme.id);
     this.scrollAcc = 0;
     this.add
       .particles(0, 0, 'pixel-dot', {
         x: { min: 0, max: GAME_WIDTH },
         y: { min: 0, max: GAME_HEIGHT },
         lifespan: { min: 4000, max: 7500 },
-        speedX: { min: -16, max: -5 },
-        speedY: { min: -8, max: 8 },
+        speedX: worldTheme.particles.speedX,
+        speedY: worldTheme.particles.speedY,
         scale: { min: 0.5, max: 1.0 },
-        alpha: { start: 0, end: 0.32 },
-        tint: isChrono
-          ? [PALETTE.PORTAL_A, PALETTE.HOT_CORAL_LIGHT]
-          : isGrav
-            ? [PALETTE.CRYSTAL_AMETHYST, 0x56cfe1]
-            : isMini
-              ? [PALETTE.EXIT_GOLD, PALETTE.PORTAL_A]
-              : [PALETTE.PORTAL_A, PALETTE.PORTAL_B],
+        alpha: { start: 0, end: worldTheme.particles.alphaEnd },
+        tint: worldTheme.particles.tint,
         frequency: 230,
         quantity: 1,
       })
@@ -220,12 +203,16 @@ export class LevelSelectScene extends Phaser.Scene {
       const cx = startX + col * (cardW + gapX);
       const cy = startY + row * (cardH + gapY);
 
+      const lvlTheme = getWorldThemeForLevel(lvl);
       const bg = this.add.graphics();
       bg.fillStyle(PALETTE.UI_BG, 0.94);
       bg.fillRoundedRect(cx - cardW / 2, cy - cardH / 2, cardW, cardH, 6);
+      // 4px top accent strip distinguishing each level's world theme (incl. Foundry Bronze L5-6 & Home)
+      bg.fillStyle(lvlTheme.accentHex, 0.92);
+      bg.fillRoundedRect(cx - cardW / 2 + 2, cy - cardH / 2 + 1, cardW - 4, 4, { tl: 5, tr: 5, bl: 0, br: 0 });
       bg.fillStyle(PALETTE.PANEL_RIVET, 1);
-      bg.fillRect(cx - cardW / 2 + 7, cy - cardH / 2 + 7, 3, 3);
-      bg.fillRect(cx + cardW / 2 - 10, cy - cardH / 2 + 7, 3, 3);
+      bg.fillRect(cx - cardW / 2 + 7, cy - cardH / 2 + 9, 3, 3);
+      bg.fillRect(cx + cardW / 2 - 10, cy - cardH / 2 + 9, 3, 3);
       bg.fillRect(cx - cardW / 2 + 7, cy + cardH / 2 - 10, 3, 3);
       bg.fillRect(cx + cardW / 2 - 10, cy + cardH / 2 - 10, 3, 3);
 
@@ -235,10 +222,10 @@ export class LevelSelectScene extends Phaser.Scene {
       const shortName = lvl.dimensionName.replace(/^DIM-\d+:\s*/, '');
       const numStr = lvl.dimensionName.match(/^DIM-\d+/)?.[0] ?? `DIM-${String(idx + 1).padStart(2, '0')}`;
 
-      this.add.text(cx - cardW / 2 + 16, cy - cardH / 2 + 13, numStr, {
+      this.add.text(cx - cardW / 2 + 16, cy - cardH / 2 + 15, numStr, {
         fontFamily: 'monospace',
         fontSize: '12px',
-        color: worldAccentCss,
+        color: lvlTheme.accentCss,
         fontStyle: 'bold',
       });
 

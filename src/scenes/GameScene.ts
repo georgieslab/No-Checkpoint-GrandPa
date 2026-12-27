@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { buildAutoTileMapData } from '../art/autotile.ts';
 import { buildEnvironmentProps, createParallaxBackdrop, type ParallaxBackdrop } from '../art/environment.ts';
+import { getWorldThemeForLevel, type WorldTheme } from '../art/themes.ts';
 import { FIXED_DT, FIXED_DT_MS, GAME_HEIGHT, GAME_WIDTH, PALETTE, PHYSICS, TILE_SIZE } from '../constants.ts';
 import { sfx } from '../audio/sfx.ts';
 import { EchoClone, type RecordedTickFrame } from '../entities/EchoClone.ts';
@@ -121,44 +122,30 @@ export class GameScene extends Phaser.Scene {
     const worldW = this.level.widthTiles * TILE_SIZE;
     const worldH = this.level.heightTiles * TILE_SIZE;
 
-    this.cameras.main.setBackgroundColor(PALETTE.BG_DEEP);
+    const theme = getWorldThemeForLevel(this.level);
+
+    this.cameras.main.setBackgroundColor(theme.bgDeepHex);
     this.cameras.main.setBounds(0, 0, worldW, worldH);
     this.physics.world.setBounds(0, 0, worldW, worldH);
     this.physics.world.setBoundsCollision(true, true, false, false);
 
-    // Multi-layer dark-teal parallax dimensional backdrop + chamber props/lighting
-    this.backdrop = createParallaxBackdrop(this);
-    if (this.level.quietHome) {
-      this.backdrop.far.setTint(0xffe8c2);
-      this.backdrop.mid.setTint(0xffe8c2);
-    } else if (this.level.ruleTwist === 'ECHO_CLONE') {
-      this.backdrop.far.setTint(0xcbe2ff);
-      this.backdrop.mid.setTint(0xcbe2ff);
-    } else if (this.level.ruleTwist === 'GRAVITY_FLIP') {
-      this.backdrop.far.setTint(0xe2d4ff);
-      this.backdrop.mid.setTint(0xe2d4ff);
-    } else if (this.level.ruleTwist === 'MINI_SIZE') {
-      this.backdrop.far.setTint(0xfff0c2);
-      this.backdrop.mid.setTint(0xfff0c2);
-    } else if (this.level.ruleTwist === 'CHAOS') {
-      this.backdrop.far.setTint(0xd2e8ff);
-      this.backdrop.mid.setTint(0xd2e8ff);
-    }
-    buildEnvironmentProps(this, this.level);
+    // Bespoke multi-layer parallax dimensional backdrop + themed chamber props/lighting
+    this.backdrop = createParallaxBackdrop(this, theme.id);
+    buildEnvironmentProps(this, this.level, theme);
 
     // Build auto-tiled 32-tile tilemap + raw solidGrid for deterministic raycasting
     this.solidGrid = buildSolidGrid(this.level);
     const mapData = buildAutoTileMapData(this.level, this.solidGrid);
 
     const map = this.make.tilemap({ data: mapData, tileWidth: TILE_SIZE, tileHeight: TILE_SIZE });
-    const tileset = map.addTilesetImage('tileset', 'tileset', TILE_SIZE, TILE_SIZE, 0, 0)!;
+    const tileset = map.addTilesetImage(theme.tilesetKey, theme.tilesetKey, TILE_SIZE, TILE_SIZE, 0, 0)!;
     this.tileLayer = map.createLayer(0, tileset, 0, 0)!;
     this.tileLayer.setCollisionByExclusion([-1], true);
     this.tileLayer.setDepth(10);
 
     // In-world grandson panic signs (short, atmospheric, zero tutorial walls)
     for (const sign of this.level.signs) {
-      this.addSign(sign.x, sign.y, sign.text);
+      this.addSign(sign.x, sign.y, sign.text, theme);
     }
 
     // Optional crystal (placed on a much harder detour)
@@ -319,7 +306,7 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  private addSign(x: number, y: number, text: string): void {
+  private addSign(x: number, y: number, text: string, theme: WorldTheme): void {
     const label = this.add
       .text(0, 0, text, {
         fontFamily: 'monospace',
@@ -333,8 +320,8 @@ export class GameScene extends Phaser.Scene {
     const padX = 7;
     const padY = 4;
     const box = this.add.graphics();
-    box.fillStyle(PALETTE.UI_BG, 0.8);
-    box.lineStyle(1, PALETTE.TILE_HIGHLIGHT, 0.9);
+    box.fillStyle(theme.signBg, 0.85);
+    box.lineStyle(1, theme.signBorder, 0.95);
     box.fillRoundedRect(
       -label.width / 2 - padX,
       -label.height - padY * 2,
@@ -350,7 +337,7 @@ export class GameScene extends Phaser.Scene {
       3
     );
     // Small signpost leg
-    box.fillStyle(PALETTE.TILE_HIGHLIGHT, 0.9);
+    box.fillStyle(theme.signBorder, 0.95);
     box.fillRect(-1, 0, 2, 14);
 
     label.setPosition(0, -padY);

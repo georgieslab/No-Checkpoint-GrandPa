@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import { PALETTE, TILE_SIZE } from '../constants.ts';
+import { ALL_WORLD_THEMES, type WorldTheme, type WorldTilePalette } from './themes.ts';
 
 function createCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const canvas = document.createElement('canvas');
@@ -29,50 +30,52 @@ function drawPixelMap(
   }
 }
 
-function drawBulkheadBase(ctx: CanvasRenderingContext2D, ox: number): void {
+function drawBulkheadBase(ctx: CanvasRenderingContext2D, ox: number, p: WorldTilePalette): void {
   // Deep recessed lab bulkhead plating
-  ctx.fillStyle = '#11323a';
+  ctx.fillStyle = p.base;
   ctx.fillRect(ox, 0, TILE_SIZE, TILE_SIZE);
 
   // Outer panel seam
-  ctx.fillStyle = '#0b2228';
+  ctx.fillStyle = p.seam;
   ctx.fillRect(ox, 0, TILE_SIZE, 1);
   ctx.fillRect(ox, 0, 1, TILE_SIZE);
 
   // Subtle recessed inner bevel plate
-  ctx.fillStyle = '#153d47';
+  ctx.fillStyle = p.bevelOuter;
   ctx.fillRect(ox + 2, 2, TILE_SIZE - 4, TILE_SIZE - 4);
-  ctx.fillStyle = '#0f2c33';
+  ctx.fillStyle = p.bevelInner;
   ctx.fillRect(ox + 3, 3, TILE_SIZE - 6, TILE_SIZE - 6);
-  ctx.fillStyle = '#133740';
+  ctx.fillStyle = p.innerFill;
   ctx.fillRect(ox + 4, 4, TILE_SIZE - 8, TILE_SIZE - 8);
 
   // Corner micro-rivets
-  ctx.fillStyle = '#20515d';
+  ctx.fillStyle = p.rivetHi;
   ctx.fillRect(ox + 5, 5, 2, 2);
   ctx.fillRect(ox + TILE_SIZE - 7, 5, 2, 2);
   ctx.fillRect(ox + 5, TILE_SIZE - 7, 2, 2);
   ctx.fillRect(ox + TILE_SIZE - 7, TILE_SIZE - 7, 2, 2);
-  ctx.fillStyle = '#0a1e23';
+  ctx.fillStyle = p.rivetLo;
   ctx.fillRect(ox + 6, 6, 1, 1);
   ctx.fillRect(ox + TILE_SIZE - 6, 6, 1, 1);
   ctx.fillRect(ox + 6, TILE_SIZE - 6, 1, 1);
   ctx.fillRect(ox + TILE_SIZE - 6, TILE_SIZE - 6, 1, 1);
 
   // Subtle horizontal brushed-steel micro sheen
-  ctx.fillStyle = '#17434e';
+  ctx.fillStyle = p.sheen;
   ctx.fillRect(ox + 9, 10, 14, 1);
   ctx.fillRect(ox + 7, 21, 16, 1);
 }
 
-function generateTilesetTexture(scene: Phaser.Scene): void {
+function generateTilesetTexture(scene: Phaser.Scene, theme: WorldTheme): void {
+  if (scene.textures.exists(theme.tilesetKey)) return;
+  const p = theme.tile;
   // 32 tiles wide (0 spacer, 1..16 auto-tile masks, 17..28 3-part panels, 29..31 interior variants)
   const [canvas, ctx] = createCanvas(TILE_SIZE * 32, TILE_SIZE);
 
   // Tiles 1..16: exposed-edge auto-tiled bulkheads
   for (let mask = 0; mask < 16; mask++) {
     const ox = (1 + mask) * TILE_SIZE;
-    drawBulkheadBase(ctx, ox);
+    drawBulkheadBase(ctx, ox, p);
 
     const topExp = (mask & 1) !== 0;
     const rightExp = (mask & 2) !== 0;
@@ -80,55 +83,55 @@ function generateTilesetTexture(scene: Phaser.Scene): void {
     const leftExp = (mask & 8) !== 0;
 
     if (leftExp) {
-      ctx.fillStyle = '#0b2026';
+      ctx.fillStyle = p.edgeShadow;
       ctx.fillRect(ox + 3, 0, 1, TILE_SIZE);
-      ctx.fillStyle = '#276472';
+      ctx.fillStyle = p.leftMid;
       ctx.fillRect(ox, 0, 3, TILE_SIZE);
-      ctx.fillStyle = '#3f8c9e';
+      ctx.fillStyle = p.leftHi;
       ctx.fillRect(ox, 0, 1, TILE_SIZE);
       // Tiny recessed fasteners
-      ctx.fillStyle = '#11323a';
+      ctx.fillStyle = p.base;
       ctx.fillRect(ox + 1, 7, 1, 2);
       ctx.fillRect(ox + 1, 23, 1, 2);
     }
 
     if (rightExp) {
-      ctx.fillStyle = '#0b2026';
+      ctx.fillStyle = p.edgeShadow;
       ctx.fillRect(ox + TILE_SIZE - 4, 0, 1, TILE_SIZE);
-      ctx.fillStyle = '#1f5360';
+      ctx.fillStyle = p.rightMid;
       ctx.fillRect(ox + TILE_SIZE - 3, 0, 3, TILE_SIZE);
-      ctx.fillStyle = '#347786';
+      ctx.fillStyle = p.rightHi;
       ctx.fillRect(ox + TILE_SIZE - 1, 0, 1, TILE_SIZE);
     }
 
     if (botExp) {
-      ctx.fillStyle = '#1f515c';
+      ctx.fillStyle = p.botLine;
       ctx.fillRect(ox, TILE_SIZE - 4, TILE_SIZE, 1);
-      ctx.fillStyle = '#0a1d22';
+      ctx.fillStyle = p.botFill;
       ctx.fillRect(ox, TILE_SIZE - 3, TILE_SIZE, 3);
       // Under-girder bracket ticks
-      ctx.fillStyle = '#153b44';
+      ctx.fillStyle = p.botBracket;
       for (let gx = 4; gx < TILE_SIZE; gx += 8) {
         ctx.fillRect(ox + gx, TILE_SIZE - 3, 3, 2);
       }
     }
 
     if (topExp) {
-      // Crisp brushed cyan-steel treadplate floor edge
-      ctx.fillStyle = '#0b2026';
+      // Crisp brushed treadplate floor edge
+      ctx.fillStyle = p.edgeShadow;
       ctx.fillRect(ox, 4, TILE_SIZE, 2);
-      ctx.fillStyle = '#286472';
+      ctx.fillStyle = p.topMid;
       ctx.fillRect(ox, 2, TILE_SIZE, 2);
-      ctx.fillStyle = '#3e8e9f';
+      ctx.fillStyle = p.topHi;
       ctx.fillRect(ox, 1, TILE_SIZE, 1);
-      ctx.fillStyle = '#63c3d6';
+      ctx.fillStyle = p.topBright;
       ctx.fillRect(ox, 0, TILE_SIZE, 1);
       // Tread grip notches every 8px
-      ctx.fillStyle = '#1b4d58';
+      ctx.fillStyle = p.treadNotch;
       for (let gx = 2; gx < TILE_SIZE; gx += 8) {
         ctx.fillRect(ox + gx, 2, 4, 1);
       }
-      ctx.fillStyle = '#9fe7f5';
+      ctx.fillStyle = p.treadGlint;
       for (let gx = 0; gx < TILE_SIZE; gx += 8) {
         ctx.fillRect(ox + gx, 0, 2, 1);
       }
@@ -136,57 +139,57 @@ function generateTilesetTexture(scene: Phaser.Scene): void {
 
     // Mitered bright top corners
     if (topExp && leftExp) {
-      ctx.fillStyle = '#b4eff9';
+      ctx.fillStyle = p.cornerL;
       ctx.fillRect(ox, 0, 2, 2);
     }
     if (topExp && rightExp) {
-      ctx.fillStyle = '#8ad6e6';
+      ctx.fillStyle = p.cornerR;
       ctx.fillRect(ox + TILE_SIZE - 2, 0, 2, 2);
     }
   }
 
   // Tiles 29..31: subtle interior bulkhead detail variants
   {
-    // 29: Vertical recessed coolant conduit pipe
+    // 29: Vertical recessed conduit pipe
     const ox = 29 * TILE_SIZE;
-    drawBulkheadBase(ctx, ox);
-    ctx.fillStyle = '#0b2228';
+    drawBulkheadBase(ctx, ox, p);
+    ctx.fillStyle = p.seam;
     ctx.fillRect(ox + 12, 0, 8, TILE_SIZE);
-    ctx.fillStyle = '#194955';
+    ctx.fillStyle = p.pipeMid;
     ctx.fillRect(ox + 13, 0, 6, TILE_SIZE);
-    ctx.fillStyle = '#276878';
+    ctx.fillStyle = p.pipeHi;
     ctx.fillRect(ox + 14, 0, 2, TILE_SIZE);
     // Clamps
-    ctx.fillStyle = '#0e2a31';
+    ctx.fillStyle = p.pipeClamp;
     ctx.fillRect(ox + 11, 8, 10, 3);
     ctx.fillRect(ox + 11, 21, 10, 3);
-    ctx.fillStyle = '#2a6b78';
+    ctx.fillStyle = p.leftHi;
     ctx.fillRect(ox + 12, 9, 8, 1);
     ctx.fillRect(ox + 12, 22, 8, 1);
   }
   {
     // 30: Recessed louver air vent
     const ox = 30 * TILE_SIZE;
-    drawBulkheadBase(ctx, ox);
-    ctx.fillStyle = '#0a1f25';
+    drawBulkheadBase(ctx, ox, p);
+    ctx.fillStyle = p.ventFill;
     ctx.fillRect(ox + 6, 7, 20, 18);
     for (let vy = 9; vy <= 21; vy += 4) {
-      ctx.fillStyle = '#1f505c';
+      ctx.fillStyle = p.ventSlat;
       ctx.fillRect(ox + 8, vy, 16, 1);
-      ctx.fillStyle = '#061519';
+      ctx.fillStyle = p.rivetLo;
       ctx.fillRect(ox + 8, vy + 1, 16, 2);
     }
   }
   {
     // 31: Structural X cross-brace
     const ox = 31 * TILE_SIZE;
-    drawBulkheadBase(ctx, ox);
-    ctx.fillStyle = '#0e2b33';
+    drawBulkheadBase(ctx, ox, p);
+    ctx.fillStyle = p.braceLo;
     for (let i = 6; i < 26; i++) {
       ctx.fillRect(ox + i, i, 2, 2);
       ctx.fillRect(ox + (30 - i), i, 2, 2);
     }
-    ctx.fillStyle = '#1f515e';
+    ctx.fillStyle = p.braceHi;
     for (let i = 7; i < 25; i++) {
       ctx.fillRect(ox + i, i - 1, 1, 1);
       ctx.fillRect(ox + (30 - i), i - 1, 1, 1);
@@ -300,7 +303,77 @@ function generateTilesetTexture(scene: Phaser.Scene): void {
     }
   });
 
-  scene.textures.addCanvas('tileset', canvas);
+  scene.textures.addCanvas(theme.tilesetKey, canvas);
+  if (theme.id === 'lab-teal' && !scene.textures.exists('tileset')) {
+    scene.textures.addCanvas('tileset', canvas);
+  }
+}
+
+function generateWorldGearTexture(scene: Phaser.Scene): void {
+  if (scene.textures.exists('world-gear')) return;
+  const S = 96;
+  const cx = S / 2;
+  const cy = S / 2;
+  const [canvas, ctx] = createCanvas(S, S);
+  const teeth = 12;
+
+  // Outer toothed rim
+  ctx.fillStyle = '#384c82';
+  for (let i = 0; i < teeth; i++) {
+    const a = (i / teeth) * Math.PI * 2;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(a);
+    ctx.fillRect(-5, -46, 10, 14);
+    ctx.fillStyle = '#8b7438';
+    ctx.fillRect(-4, -46, 8, 3);
+    ctx.fillStyle = '#384c82';
+    ctx.restore();
+  }
+
+  // Concentric brass-rimmed wheel
+  ctx.fillStyle = '#202d59';
+  ctx.beginPath();
+  ctx.arc(cx, cy, 36, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = '#997c36';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 34, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Inner ring cutout
+  ctx.globalCompositeOperation = 'destination-out';
+  ctx.beginPath();
+  ctx.arc(cx, cy, 24, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalCompositeOperation = 'source-over';
+
+  // Spokes
+  ctx.fillStyle = '#384c82';
+  for (let i = 0; i < 6; i++) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate((i / 6) * Math.PI * 2);
+    ctx.fillRect(-3, -26, 6, 52);
+    ctx.fillStyle = '#8b7438';
+    ctx.fillRect(-1, -24, 2, 48);
+    ctx.fillStyle = '#384c82';
+    ctx.restore();
+  }
+
+  // Hub
+  ctx.fillStyle = '#997c36';
+  ctx.beginPath();
+  ctx.arc(cx, cy, 9, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#18234a';
+  ctx.beginPath();
+  ctx.arc(cx, cy, 4, 0, Math.PI * 2);
+  ctx.fill();
+
+  scene.textures.addCanvas('world-gear', canvas);
 }
 
 /** Draws a single native 32x32 frame of Grandpa with shaded hair, spectacles, lab coat, boots & dash pack. */
@@ -997,8 +1070,11 @@ function generateCrystalAndExitTextures(scene: Phaser.Scene): void {
 }
 
 export function generateAllSprites(scene: Phaser.Scene): void {
-  if (scene.textures.exists('tileset')) return;
-  generateTilesetTexture(scene);
+  for (const theme of ALL_WORLD_THEMES) {
+    generateTilesetTexture(scene, theme);
+  }
+  generateWorldGearTexture(scene);
+  if (scene.textures.exists('grandpa')) return;
   generateGrandpaSheet(scene);
   generatePortalGunTexture(scene);
   generatePortalTextures(scene);

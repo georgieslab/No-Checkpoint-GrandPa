@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, PALETTE, TILE_SIZE } from '../constants.ts';
 import type { LevelData } from '../types/level.ts';
+import { getWorldTheme, type WorldTheme, type WorldThemeId } from './themes.ts';
 
 function createBgCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const canvas = document.createElement('canvas');
@@ -11,119 +12,646 @@ function createBgCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderi
   return [canvas, ctx];
 }
 
-/**
- * Generates deep dark-teal multi-layer parallax lab textures (`bg-far` & `bg-mid`).
- * Strictly zero hot-coral pixels so foreground hazards always pop instantly.
- */
-export function ensureEnvironmentTextures(scene: Phaser.Scene): void {
-  if (!scene.textures.exists('bg-far')) {
-    const W = 512;
-    const H = GAME_HEIGHT;
-    const [canvas, ctx] = createBgCanvas(W, H);
+function fillSkyGradient(ctx: CanvasRenderingContext2D, w: number, h: number, stops: [string, string, string]): void {
+  const grad = ctx.createLinearGradient(0, 0, 0, h);
+  grad.addColorStop(0, stops[0]);
+  grad.addColorStop(0.55, stops[1]);
+  grad.addColorStop(1, stops[2]);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, w, h);
+}
 
-    // Deep dimensional teal gradient
-    const grad = ctx.createLinearGradient(0, 0, 0, H);
-    grad.addColorStop(0, '#041013');
-    grad.addColorStop(0.55, '#061a1f');
-    grad.addColorStop(1, '#09242b');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, W, H);
+function drawClockSilhouette(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  r: number,
+  rimColor: string,
+  fillColor: string,
+  tickColor: string
+): void {
+  ctx.fillStyle = fillColor;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fill();
 
-    // Distant dim cyan star / dimensional rift specks
-    for (let i = 0; i < 42; i++) {
-      const sx = (i * 97 + 23) % W;
-      const sy = (i * 53 + 11) % (H - 120);
-      ctx.fillStyle = i % 5 === 0 ? '#1d5664' : '#0f343d';
-      ctx.fillRect(sx, sy, i % 7 === 0 ? 2 : 1, i % 7 === 0 ? 2 : 1);
-    }
+  ctx.strokeStyle = rimColor;
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r - 2, 0, Math.PI * 2);
+  ctx.stroke();
 
-    // Far silhouette reactor towers & catwalks
-    const towers = [
-      { x: 24, w: 68, y: 120 },
-      { x: 148, w: 94, y: 80 },
-      { x: 296, w: 58, y: 145 },
-      { x: 392, w: 88, y: 95 },
-    ];
-    for (const t of towers) {
-      ctx.fillStyle = '#071d23';
-      ctx.fillRect(t.x, t.y, t.w, H - t.y);
-      ctx.fillStyle = '#0c2c34';
-      ctx.fillRect(t.x, t.y, 2, H - t.y);
-      ctx.fillRect(t.x, t.y, t.w, 2);
-      // Tiny distant lit lab slits (strictly teal/cyan)
-      for (let wy = t.y + 20; wy < H - 40; wy += 28) {
-        for (let wx = t.x + 12; wx < t.x + t.w - 14; wx += 22) {
-          if (((wx + wy) % 3) === 0) {
-            ctx.fillStyle = '#144854';
-            ctx.fillRect(wx, wy, 10, 3);
-            ctx.fillStyle = '#1d6473';
-            ctx.fillRect(wx + 2, wy, 3, 2);
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r - 12, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Hour ticks
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    const x1 = Math.round(cx + Math.cos(a) * (r - 10));
+    const y1 = Math.round(cy + Math.sin(a) * (r - 10));
+    const x2 = Math.round(cx + Math.cos(a) * (r - 3));
+    const y2 = Math.round(cy + Math.sin(a) * (r - 3));
+    ctx.strokeStyle = i % 3 === 0 ? tickColor : rimColor;
+    ctx.lineWidth = i % 3 === 0 ? 3 : 2;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+  }
+
+  // Clock hands
+  ctx.strokeStyle = tickColor;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy);
+  ctx.lineTo(cx, cy - Math.round(r * 0.56));
+  ctx.moveTo(cx, cy);
+  ctx.lineTo(cx + Math.round(r * 0.36), cy + Math.round(r * 0.14));
+  ctx.stroke();
+
+  ctx.fillStyle = tickColor;
+  ctx.fillRect(cx - 3, cy - 3, 6, 6);
+}
+
+function drawBgFar(ctx: CanvasRenderingContext2D, W: number, H: number, theme: WorldTheme): void {
+  fillSkyGradient(ctx, W, H, theme.skyStops);
+
+  switch (theme.id) {
+    case 'lab-teal': {
+      for (let i = 0; i < 42; i++) {
+        const sx = (i * 97 + 23) % W;
+        const sy = (i * 53 + 11) % (H - 120);
+        ctx.fillStyle = i % 5 === 0 ? '#1d5664' : '#0f343d';
+        ctx.fillRect(sx, sy, i % 7 === 0 ? 2 : 1, i % 7 === 0 ? 2 : 1);
+      }
+      const towers = [
+        { x: 24, w: 68, y: 120 },
+        { x: 148, w: 94, y: 80 },
+        { x: 296, w: 58, y: 145 },
+        { x: 392, w: 88, y: 95 },
+      ];
+      for (const t of towers) {
+        ctx.fillStyle = '#071d23';
+        ctx.fillRect(t.x, t.y, t.w, H - t.y);
+        ctx.fillStyle = '#0c2c34';
+        ctx.fillRect(t.x, t.y, 2, H - t.y);
+        ctx.fillRect(t.x, t.y, t.w, 2);
+        for (let wy = t.y + 20; wy < H - 40; wy += 28) {
+          for (let wx = t.x + 12; wx < t.x + t.w - 14; wx += 22) {
+            if ((wx + wy) % 3 === 0) {
+              ctx.fillStyle = '#144854';
+              ctx.fillRect(wx, wy, 10, 3);
+              ctx.fillStyle = '#1d6473';
+              ctx.fillRect(wx + 2, wy, 3, 2);
+            }
           }
         }
       }
-    }
-
-    // Faint diagonal truss bridge across background
-    ctx.fillStyle = '#0b262d';
-    ctx.fillRect(0, 290, W, 6);
-    for (let tx = 0; tx < W; tx += 32) {
-      ctx.fillRect(tx, 274, 2, 22);
-      for (let d = 0; d < 16; d += 2) {
-        ctx.fillRect(tx + d, 274 + d, 2, 2);
+      ctx.fillStyle = '#0b262d';
+      ctx.fillRect(0, 290, W, 6);
+      for (let tx = 0; tx < W; tx += 32) {
+        ctx.fillRect(tx, 274, 2, 22);
+        for (let d = 0; d < 16; d += 2) {
+          ctx.fillRect(tx + d, 274 + d, 2, 2);
+        }
       }
+      break;
     }
 
-    scene.textures.addCanvas('bg-far', canvas);
+    case 'foundry-bronze': {
+      // Rising warm amber haze near bottom
+      const glow = ctx.createLinearGradient(0, H * 0.45, 0, H);
+      glow.addColorStop(0, 'rgba(217,145,43,0)');
+      glow.addColorStop(1, 'rgba(217,145,43,0.18)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, H * 0.45, W, H * 0.55);
+
+      // Tall industrial smelter smokestacks + cylindrical capacitor tanks
+      const stacks = [
+        { x: 18, w: 46, y: 40 },
+        { x: 112, w: 86, y: 120 },
+        { x: 256, w: 54, y: 55 },
+        { x: 356, w: 102, y: 105 },
+      ];
+      for (const s of stacks) {
+        ctx.fillStyle = '#1c150e';
+        ctx.fillRect(s.x, s.y, s.w, H - s.y);
+        ctx.fillStyle = '#332517';
+        ctx.fillRect(s.x, s.y, 3, H - s.y);
+        ctx.fillRect(s.x, s.y, s.w, 4);
+        // Horizontal iron ribs
+        for (let ry = s.y + 32; ry < H - 20; ry += 42) {
+          ctx.fillStyle = '#2e2115';
+          ctx.fillRect(s.x - 2, ry, s.w + 4, 4);
+        }
+        // Glowing warm amber furnace slits
+        for (let fy = s.y + 44; fy < H - 60; fy += 54) {
+          ctx.fillStyle = '#8f5d1a';
+          ctx.fillRect(s.x + 10, fy, s.w - 20, 6);
+          ctx.fillStyle = '#d9912b';
+          ctx.fillRect(s.x + 14, fy + 1, s.w - 28, 4);
+          ctx.fillStyle = '#ffca5c';
+          ctx.fillRect(s.x + 18, fy + 2, Math.max(8, s.w - 36), 2);
+        }
+      }
+
+      // Diagonal riveted iron bridge across background
+      ctx.fillStyle = '#261b12';
+      ctx.fillRect(0, 260, W, 10);
+      ctx.fillStyle = '#523b24';
+      ctx.fillRect(0, 260, W, 2);
+      for (let bx = 0; bx < W; bx += 28) {
+        ctx.fillRect(bx, 240, 3, 24);
+        for (let d = 0; d < 20; d += 2) {
+          ctx.fillRect(bx + d, 240 + d, 2, 2);
+        }
+      }
+      break;
+    }
+
+    case 'chrono-indigo': {
+      // Deep starry midnight-indigo observatory sky
+      for (let i = 0; i < 64; i++) {
+        const sx = (i * 83 + 17) % W;
+        const sy = (i * 47 + 9) % (H - 80);
+        ctx.fillStyle = i % 9 === 0 ? '#ffe89e' : i % 4 === 0 ? '#5c78c4' : '#263870';
+        ctx.fillRect(sx, sy, i % 11 === 0 ? 2 : 1, i % 11 === 0 ? 2 : 1);
+      }
+
+      // Subtle golden celestial meridian arc
+      ctx.strokeStyle = 'rgba(223, 186, 90, 0.16)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(W / 2, H + 40, 360, Math.PI, Math.PI * 2);
+      ctx.stroke();
+
+      // Giant silhouette celestial clockface rings
+      drawClockSilhouette(ctx, 132, 195, 86, '#2b3e78', '#0d1533', '#9e8138');
+      drawClockSilhouette(ctx, 386, 260, 62, '#28396e', '#0c132e', '#856b2e');
+
+      // Distant gothic-science observatory arches
+      for (let ax = 0; ax < W; ax += 128) {
+        ctx.fillStyle = '#0e1636';
+        ctx.fillRect(ax, 340, 26, H - 340);
+        ctx.fillStyle = '#1b295c';
+        ctx.fillRect(ax + 2, 340, 4, H - 340);
+        // Tiny golden lit window slits
+        for (let wy = 364; wy < H - 32; wy += 32) {
+          ctx.fillStyle = '#735c28';
+          ctx.fillRect(ax + 10, wy, 6, 12);
+          ctx.fillStyle = '#d9b555';
+          ctx.fillRect(ax + 11, wy + 2, 4, 8);
+        }
+      }
+      break;
+    }
+
+    case 'grav-violet': {
+      // Cosmic starfield & nebula bands
+      const neb = ctx.createRadialGradient(256, 200, 10, 256, 200, 280);
+      neb.addColorStop(0, 'rgba(167, 139, 250, 0.18)');
+      neb.addColorStop(0.55, 'rgba(126, 87, 194, 0.08)');
+      neb.addColorStop(1, 'rgba(16, 8, 32, 0)');
+      ctx.fillStyle = neb;
+      ctx.fillRect(0, 0, W, H);
+
+      for (let i = 0; i < 60; i++) {
+        const sx = (i * 79 + 31) % W;
+        const sy = (i * 61 + 19) % H;
+        ctx.fillStyle = i % 7 === 0 ? '#e0d7ff' : i % 3 === 0 ? '#8b5cf6' : '#3d286e';
+        ctx.fillRect(sx, sy, i % 10 === 0 ? 2 : 1, i % 10 === 0 ? 2 : 1);
+      }
+
+      // Floating upside-down crystal monoliths & orbital halo rings
+      const monoliths = [
+        { x: 96, y: 120, w: 36, h: 120 },
+        { x: 268, y: 76, w: 48, h: 150 },
+        { x: 430, y: 150, w: 32, h: 110 },
+      ];
+      for (const m of monoliths) {
+        ctx.fillStyle = '#1f123d';
+        ctx.beginPath();
+        ctx.moveTo(m.x, m.y);
+        ctx.lineTo(m.x + m.w, m.y);
+        ctx.lineTo(m.x + m.w / 2, m.y + m.h);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#6d4db8';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Orbital halo ring
+        ctx.strokeStyle = 'rgba(192, 132, 252, 0.25)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(m.x + m.w / 2, m.y + m.h * 0.4, m.w * 0.95, 10, -0.18, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      break;
+    }
+
+    case 'micro-emerald': {
+      // Subtle grid of deep emerald PCB
+      ctx.strokeStyle = 'rgba(52, 211, 153, 0.08)';
+      ctx.lineWidth = 1;
+      for (let gx = 0; gx < W; gx += 32) {
+        ctx.beginPath();
+        ctx.moveTo(gx, 0);
+        ctx.lineTo(gx, H);
+        ctx.stroke();
+      }
+      for (let gy = 0; gy < H; gy += 32) {
+        ctx.beginPath();
+        ctx.moveTo(0, gy);
+        ctx.lineTo(W, gy);
+        ctx.stroke();
+      }
+
+      // Giant silicon microchip dies
+      const chips = [
+        { x: 44, y: 96, w: 92, h: 92 },
+        { x: 210, y: 168, w: 120, h: 100 },
+        { x: 384, y: 74, w: 88, h: 112 },
+      ];
+      for (const c of chips) {
+        ctx.fillStyle = '#082418';
+        ctx.fillRect(c.x, c.y, c.w, c.h);
+        ctx.strokeStyle = '#1f6e4d';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(c.x, c.y, c.w, c.h);
+        // Gold pins along left & right edges
+        ctx.fillStyle = '#9c8332';
+        for (let py = c.y + 10; py < c.y + c.h - 8; py += 12) {
+          ctx.fillRect(c.x - 8, py, 8, 4);
+          ctx.fillRect(c.x + c.w, py, 8, 4);
+        }
+        ctx.fillStyle = '#124a34';
+        ctx.fillRect(c.x + 14, c.y + 14, c.w - 28, c.h - 28);
+      }
+
+      // 45-degree golden PCB bus traces
+      ctx.strokeStyle = 'rgba(217, 184, 74, 0.24)';
+      ctx.lineWidth = 2;
+      const drawTrace = (pts: Array<[number, number]>) => {
+        ctx.beginPath();
+        pts.forEach(([px, py], i) => (i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
+        ctx.stroke();
+        const [ex, ey] = pts[pts.length - 1];
+        ctx.fillStyle = '#d9b84a';
+        ctx.fillRect(ex - 3, ey - 3, 6, 6);
+      };
+      drawTrace([[0, 140], [36, 140]]);
+      drawTrace([[144, 140], [180, 140], [210, 170]]);
+      drawTrace([[338, 220], [364, 220], [384, 200]]);
+      drawTrace([[0, 320], [160, 320], [210, 270]]);
+      drawTrace([[260, 276], [260, 370], [420, 370], [460, 330]]);
+      break;
+    }
+
+    case 'chaos-void': {
+      // Dimensional aurora ribbons (cyan, violet, soft gold — zero coral!)
+      const ribbons = [
+        { y: 120, color: 'rgba(94, 234, 212, 0.14)', amp: 24, phase: 0 },
+        { y: 190, color: 'rgba(196, 181, 253, 0.13)', amp: 30, phase: 1.8 },
+        { y: 265, color: 'rgba(253, 230, 138, 0.08)', amp: 18, phase: 3.4 },
+      ];
+      for (const r of ribbons) {
+        ctx.fillStyle = r.color;
+        ctx.beginPath();
+        for (let x = 0; x <= W; x += 16) {
+          const y = r.y + Math.sin((x / W) * Math.PI * 2 + r.phase) * r.amp;
+          if (x === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        for (let x = W; x >= 0; x -= 16) {
+          const y = r.y + 40 + Math.sin((x / W) * Math.PI * 2 + r.phase + 0.4) * r.amp;
+          ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Tilted fractured dimensional spire silhouettes
+      const spires = [
+        { x: 60, y: 130, w: 54, tilt: 14 },
+        { x: 220, y: 90, w: 68, tilt: -18 },
+        { x: 390, y: 115, w: 58, tilt: 12 },
+      ];
+      for (const s of spires) {
+        ctx.fillStyle = '#120d24';
+        ctx.beginPath();
+        ctx.moveTo(s.x + s.tilt, s.y);
+        ctx.lineTo(s.x + s.w + s.tilt, s.y + 20);
+        ctx.lineTo(s.x + s.w, H);
+        ctx.lineTo(s.x, H);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(94, 234, 212, 0.25)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(s.x + s.tilt, s.y);
+        ctx.lineTo(s.x, H);
+        ctx.stroke();
+      }
+      break;
+    }
+
+    case 'home-hearth': {
+      // Twinkling twilight stars
+      for (let i = 0; i < 48; i++) {
+        const sx = (i * 89 + 13) % W;
+        const sy = (i * 37 + 17) % 210;
+        ctx.fillStyle = i % 6 === 0 ? '#fff6cc' : '#a8c3eb';
+        ctx.fillRect(sx, sy, i % 10 === 0 ? 2 : 1, i % 10 === 0 ? 2 : 1);
+      }
+
+      // Warm distant dusk horizon glow
+      const hGlow = ctx.createLinearGradient(0, 290, 0, H);
+      hGlow.addColorStop(0, 'rgba(255, 209, 102, 0.14)');
+      hGlow.addColorStop(1, 'rgba(40, 28, 22, 0.35)');
+      ctx.fillStyle = hGlow;
+      ctx.fillRect(0, 290, W, H - 290);
+
+      // Distant pine tree ridge
+      ctx.fillStyle = '#192a2e';
+      ctx.fillRect(0, 390, W, H - 390);
+      for (let px = 8; px < W; px += 28) {
+        const th = 50 + ((px * 13) % 36);
+        ctx.beginPath();
+        ctx.moveTo(px, 390 - th);
+        ctx.lineTo(px - 18, 395);
+        ctx.lineTo(px + 18, 395);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Cozy lit cottage silhouette
+      ctx.fillStyle = '#241a14';
+      ctx.fillRect(190, 332, 120, 90);
+      ctx.beginPath();
+      ctx.moveTo(176, 336);
+      ctx.lineTo(250, 286);
+      ctx.lineTo(324, 336);
+      ctx.closePath();
+      ctx.fill();
+      // Warm amber window panes
+      ctx.fillStyle = '#ffd166';
+      ctx.fillRect(212, 356, 24, 22);
+      ctx.fillRect(264, 356, 24, 22);
+      ctx.fillStyle = '#241a14';
+      ctx.fillRect(223, 356, 2, 22);
+      ctx.fillRect(212, 366, 24, 2);
+      ctx.fillRect(275, 356, 2, 22);
+      ctx.fillRect(264, 366, 24, 2);
+      break;
+    }
+  }
+}
+
+function drawBgMid(ctx: CanvasRenderingContext2D, W: number, H: number, theme: WorldTheme): void {
+  ctx.clearRect(0, 0, W, H);
+
+  switch (theme.id) {
+    case 'lab-teal': {
+      for (const cx of [48, 224, 384]) {
+        ctx.fillStyle = '#0a252c';
+        ctx.fillRect(cx, 0, 22, H);
+        ctx.fillStyle = '#10353f';
+        ctx.fillRect(cx + 2, 0, 4, H);
+        ctx.fillStyle = '#071a1f';
+        ctx.fillRect(cx + 18, 0, 4, H);
+        for (let cy = 36; cy < H; cy += 72) {
+          ctx.fillStyle = '#133d48';
+          ctx.fillRect(cx - 2, cy, 26, 6);
+          ctx.fillStyle = '#081e24';
+          ctx.fillRect(cx - 2, cy + 5, 26, 2);
+        }
+      }
+      for (const px of [118, 312]) {
+        ctx.fillStyle = '#092228';
+        ctx.fillRect(px, 0, 12, H);
+        ctx.fillStyle = '#144450';
+        ctx.fillRect(px + 2, 0, 8, H);
+        ctx.fillStyle = '#226b7a';
+        ctx.fillRect(px + 3, 0, 2, H);
+        for (let py = 18; py < H; py += 44) {
+          ctx.fillStyle = '#33a0b2';
+          ctx.fillRect(px + 4, py, 4, 14);
+          ctx.fillStyle = '#0d2b33';
+          ctx.fillRect(px - 2, py - 8, 16, 4);
+        }
+      }
+      ctx.fillStyle = '#0b2830';
+      ctx.fillRect(0, 0, W, 18);
+      ctx.fillStyle = '#113740';
+      ctx.fillRect(0, 18, W, 2);
+      break;
+    }
+
+    case 'foundry-bronze': {
+      // Heavy riveted bronze-iron pillars
+      for (const cx of [52, 232, 412]) {
+        ctx.fillStyle = '#211810';
+        ctx.fillRect(cx, 0, 28, H);
+        ctx.fillStyle = '#402f1e';
+        ctx.fillRect(cx + 2, 0, 5, H);
+        ctx.fillStyle = '#140f0a';
+        ctx.fillRect(cx + 24, 0, 4, H);
+        for (let cy = 40; cy < H; cy += 68) {
+          ctx.fillStyle = '#523b24';
+          ctx.fillRect(cx - 3, cy, 34, 6);
+          ctx.fillStyle = '#a67432';
+          ctx.fillRect(cx, cy + 1, 3, 3);
+          ctx.fillRect(cx + 25, cy + 1, 3, 3);
+        }
+      }
+      // Hanging brass chains with warm amber filament bulbs
+      for (const bx of [144, 326]) {
+        for (let y = 0; y < 120; y += 8) {
+          ctx.fillStyle = y % 16 === 0 ? '#78542c' : '#4a351e';
+          ctx.fillRect(bx - 1, y, 3, 6);
+        }
+        ctx.fillStyle = '#52391f';
+        ctx.fillRect(bx - 6, 118, 13, 6);
+        ctx.fillStyle = '#f5b041';
+        ctx.fillRect(bx - 4, 124, 9, 8);
+        ctx.fillStyle = '#fff0b3';
+        ctx.fillRect(bx - 2, 126, 5, 4);
+      }
+      ctx.fillStyle = '#241a12';
+      ctx.fillRect(0, 0, W, 20);
+      ctx.fillStyle = '#6e4e2a';
+      ctx.fillRect(0, 20, W, 2);
+      break;
+    }
+
+    case 'chrono-indigo': {
+      // Gilded brass observatory columns
+      for (const cx of [44, 228, 412]) {
+        ctx.fillStyle = '#121b40';
+        ctx.fillRect(cx, 0, 22, H);
+        ctx.fillStyle = '#253773';
+        ctx.fillRect(cx + 2, 0, 4, H);
+        ctx.fillStyle = '#8a7234';
+        ctx.fillRect(cx + 18, 0, 2, H);
+        for (let cy = 48; cy < H; cy += 84) {
+          ctx.fillStyle = '#997c36';
+          ctx.fillRect(cx - 2, cy, 26, 4);
+          ctx.fillStyle = '#182452';
+          ctx.fillRect(cx - 1, cy + 4, 24, 4);
+        }
+      }
+      // Hanging brass pendulum rods & glowing golden hourglass chambers
+      for (const px of [136, 320]) {
+        ctx.fillStyle = '#8a7234';
+        ctx.fillRect(px - 1, 0, 2, 185);
+        // Pendulum bob
+        ctx.fillStyle = '#b59643';
+        ctx.beginPath();
+        ctx.arc(px, 194, 12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fff0b3';
+        ctx.beginPath();
+        ctx.arc(px - 3, 191, 4, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Subtle glowing hourglass further down
+        const hx = px;
+        const hy = 340;
+        ctx.fillStyle = 'rgba(242, 201, 76, 0.35)';
+        ctx.beginPath();
+        ctx.moveTo(hx - 10, hy - 18);
+        ctx.lineTo(hx + 10, hy - 18);
+        ctx.lineTo(hx, hy);
+        ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(hx, hy);
+        ctx.lineTo(hx + 10, hy + 18);
+        ctx.lineTo(hx - 10, hy + 18);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#997c36';
+        ctx.fillRect(hx - 12, hy - 21, 24, 3);
+        ctx.fillRect(hx - 12, hy + 18, 24, 3);
+      }
+      ctx.fillStyle = '#131d42';
+      ctx.fillRect(0, 0, W, 18);
+      ctx.fillStyle = '#8a7234';
+      ctx.fillRect(0, 18, W, 2);
+      break;
+    }
+
+    case 'grav-violet': {
+      // Hovering anti-grav magnetic pylons with glowing lavender polarity chevrons
+      for (const cx of [72, 256, 440]) {
+        ctx.fillStyle = '#1b1136';
+        ctx.fillRect(cx - 10, 48, 20, H - 96);
+        ctx.fillStyle = '#3c2970';
+        ctx.fillRect(cx - 8, 48, 3, H - 96);
+        for (let cy = 84; cy < H - 72; cy += 52) {
+          ctx.strokeStyle = cy % 104 === 0 ? '#c084fc' : '#56cfe1';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(cx - 6, cy + 6);
+          ctx.lineTo(cx, cy - 2);
+          ctx.lineTo(cx + 6, cy + 6);
+          ctx.stroke();
+        }
+      }
+      break;
+    }
+
+    case 'micro-emerald': {
+      // Vertical gold-rimmed circuit ribbons & glowing emerald/gold solder-via nodes
+      for (const cx of [64, 192, 320, 448]) {
+        ctx.fillStyle = '#092419';
+        ctx.fillRect(cx - 6, 0, 12, H);
+        ctx.fillStyle = '#9c8332';
+        ctx.fillRect(cx - 6, 0, 1, H);
+        ctx.fillRect(cx + 5, 0, 1, H);
+        for (let cy = 32; cy < H; cy += 64) {
+          ctx.fillStyle = '#1f5e45';
+          ctx.fillRect(cx - 4, cy, 8, 2);
+          ctx.fillStyle = cy % 128 === 0 ? '#34d399' : '#f8e48e';
+          ctx.beginPath();
+          ctx.arc(cx, cy + 28, 4, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#051912';
+          ctx.beginPath();
+          ctx.arc(cx, cy + 28, 2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      break;
+    }
+
+    case 'chaos-void': {
+      // Shattered crystalline columns with prismatic cyan-violet energy veins
+      for (const cx of [68, 240, 412]) {
+        ctx.fillStyle = '#18132b';
+        ctx.fillRect(cx - 12, 0, 24, 210);
+        ctx.fillRect(cx - 10, 252, 22, H - 252);
+        // Energy vein crack linking shattered halves
+        ctx.strokeStyle = cx === 240 ? '#c4b5fd' : '#5eead4';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(cx, 200);
+        ctx.lineTo(cx - 8, 220);
+        ctx.lineTo(cx + 6, 238);
+        ctx.lineTo(cx - 2, 258);
+        ctx.stroke();
+      }
+      break;
+    }
+
+    case 'home-hearth': {
+      // Warm timber porch beams & hanging lanterns
+      for (const cx of [64, 256, 448]) {
+        ctx.fillStyle = '#2e1f14';
+        ctx.fillRect(cx - 8, 0, 16, H);
+        ctx.fillStyle = '#4f3624';
+        ctx.fillRect(cx - 6, 0, 3, H);
+      }
+      ctx.fillStyle = '#2e1f14';
+      ctx.fillRect(0, 0, W, 24);
+      for (const lx of [160, 352]) {
+        ctx.fillStyle = '#4f3624';
+        ctx.fillRect(lx - 1, 24, 2, 48);
+        ctx.fillStyle = '#ffd166';
+        ctx.fillRect(lx - 6, 72, 12, 14);
+        ctx.fillStyle = '#fff6cc';
+        ctx.fillRect(lx - 3, 75, 6, 8);
+      }
+      break;
+    }
+  }
+}
+
+/**
+ * Generates bespoke multi-layer parallax textures (`bg-far-${id}` & `bg-mid-${id}`).
+ * Strictly zero hot-coral pixels so foreground hazards always pop instantly.
+ */
+export function ensureEnvironmentTextures(
+  scene: Phaser.Scene,
+  themeId: WorldThemeId = 'lab-teal'
+): void {
+  const theme = getWorldTheme(themeId);
+  const W = 512;
+  const H = GAME_HEIGHT;
+
+  if (!scene.textures.exists(theme.bgFarKey)) {
+    const [canvas, ctx] = createBgCanvas(W, H);
+    drawBgFar(ctx, W, H, theme);
+    scene.textures.addCanvas(theme.bgFarKey, canvas);
   }
 
-  if (!scene.textures.exists('bg-mid')) {
-    const W = 512;
-    const H = GAME_HEIGHT;
+  if (!scene.textures.exists(theme.bgMidKey)) {
     const [canvas, ctx] = createBgCanvas(W, H);
-    ctx.clearRect(0, 0, W, H);
-
-    // Repeating industrial sub-basement support ribs & coolant pipes
-    const columns = [48, 224, 384];
-    for (const cx of columns) {
-      ctx.fillStyle = '#0a252c';
-      ctx.fillRect(cx, 0, 22, H);
-      ctx.fillStyle = '#10353f';
-      ctx.fillRect(cx + 2, 0, 4, H);
-      ctx.fillStyle = '#071a1f';
-      ctx.fillRect(cx + 18, 0, 4, H);
-      // Cross braces
-      for (let cy = 36; cy < H; cy += 72) {
-        ctx.fillStyle = '#133d48';
-        ctx.fillRect(cx - 2, cy, 26, 6);
-        ctx.fillStyle = '#081e24';
-        ctx.fillRect(cx - 2, cy + 5, 26, 2);
-      }
-    }
-
-    // Vertical glass coolant conduits with soft cyan fluid ticks
-    const pipes = [118, 312];
-    for (const px of pipes) {
-      ctx.fillStyle = '#092228';
-      ctx.fillRect(px, 0, 12, H);
-      ctx.fillStyle = '#144450';
-      ctx.fillRect(px + 2, 0, 8, H);
-      ctx.fillStyle = '#226b7a';
-      ctx.fillRect(px + 3, 0, 2, H);
-      for (let py = 18; py < H; py += 44) {
-        ctx.fillStyle = '#33a0b2';
-        ctx.fillRect(px + 4, py, 4, 14);
-        ctx.fillStyle = '#0d2b33';
-        ctx.fillRect(px - 2, py - 8, 16, 4);
-      }
-    }
-
-    // Subtle arched bulkhead ceiling silhouettes
-    ctx.fillStyle = '#0b2830';
-    ctx.fillRect(0, 0, W, 18);
-    ctx.fillStyle = '#113740';
-    ctx.fillRect(0, 18, W, 2);
-
-    scene.textures.addCanvas('bg-mid', canvas);
+    drawBgMid(ctx, W, H, theme);
+    scene.textures.addCanvas(theme.bgMidKey, canvas);
   }
 }
 
@@ -133,19 +661,23 @@ export interface ParallaxBackdrop {
   updateScroll: (camX: number, camY: number) => void;
 }
 
-export function createParallaxBackdrop(scene: Phaser.Scene): ParallaxBackdrop {
-  ensureEnvironmentTextures(scene);
+export function createParallaxBackdrop(
+  scene: Phaser.Scene,
+  themeId: WorldThemeId = 'lab-teal'
+): ParallaxBackdrop {
+  ensureEnvironmentTextures(scene, themeId);
+  const theme = getWorldTheme(themeId);
 
   const far = scene.add
-    .tileSprite(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 'bg-far')
+    .tileSprite(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, theme.bgFarKey)
     .setScrollFactor(0)
     .setDepth(-10);
 
   const mid = scene.add
-    .tileSprite(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 'bg-mid')
+    .tileSprite(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, theme.bgMidKey)
     .setScrollFactor(0)
     .setDepth(-9)
-    .setAlpha(0.85);
+    .setAlpha(0.88);
 
   return {
     far,
@@ -160,11 +692,17 @@ export function createParallaxBackdrop(scene: Phaser.Scene): ParallaxBackdrop {
 }
 
 /**
- * Adds atmospheric chamber stencils, subtle additive lighting pools behind landmarks,
- * and slow drifting dimensional dust motes.
+ * Adds atmospheric chamber stencils, world-specific animated architectural set-pieces,
+ * subtle additive lighting pools behind landmarks, and themed drifting dust motes.
  */
-export function buildEnvironmentProps(scene: Phaser.Scene, level: LevelData): void {
+export function buildEnvironmentProps(
+  scene: Phaser.Scene,
+  level: LevelData,
+  theme: WorldTheme = getWorldTheme('lab-teal')
+): void {
   const w = level.widthTiles;
+  const worldW = w * TILE_SIZE;
+
   let stencils: Array<{ tx: number; ty: number; text: string }>;
   if (level.quietHome) {
     stencils = [
@@ -175,16 +713,7 @@ export function buildEnvironmentProps(scene: Phaser.Scene, level: LevelData): vo
       { tx: Math.round(w * 0.82), ty: 21, text: 'FRONT HEARTH // HOME' },
     ];
   } else {
-    const prefix =
-      level.ruleTwist === 'ECHO_CLONE'
-        ? 'CHRONO'
-        : level.ruleTwist === 'GRAVITY_FLIP'
-          ? 'GRAV'
-          : level.ruleTwist === 'MINI_SIZE'
-            ? 'MICRO'
-            : level.ruleTwist === 'CHAOS'
-              ? 'CHAOS'
-              : 'SEC';
+    const prefix = theme.stencilPrefix;
     stencils = [
       { tx: Math.round(w * 0.04), ty: 15, text: `${prefix}-01 // CALIBRATION` },
       { tx: Math.round(w * 0.23), ty: 12, text: `${prefix}-02 // APERTURE BAY` },
@@ -199,11 +728,131 @@ export function buildEnvironmentProps(scene: Phaser.Scene, level: LevelData): vo
       .text(st.tx * TILE_SIZE, st.ty * TILE_SIZE, st.text, {
         fontFamily: 'monospace',
         fontSize: '20px',
-        color: '#133e48',
+        color: theme.stencilCss,
         fontStyle: 'bold',
       })
       .setDepth(2)
-      .setAlpha(0.85);
+      .setAlpha(0.88);
+  }
+
+  // World-specific architectural set-pieces (depth -2..3, zero collision impact)
+  if (theme.id === 'chrono-indigo' && scene.textures.exists('world-gear')) {
+    const count = 8;
+    for (let i = 0; i < count; i++) {
+      const gx = ((i + 0.5) / count) * worldW;
+      const gy = i % 2 === 0 ? 11 * TILE_SIZE : 16 * TILE_SIZE;
+      const scale = i % 2 === 0 ? 2.1 : 1.5;
+      const gear = scene.add
+        .image(gx, gy, 'world-gear')
+        .setScale(scale)
+        .setAlpha(0.28)
+        .setDepth(-2);
+      scene.tweens.add({
+        targets: gear,
+        angle: i % 2 === 0 ? 360 : -360,
+        duration: 18000 + (i % 3) * 4000,
+        repeat: -1,
+        ease: 'Linear',
+      });
+      scene.add
+        .image(gx, gy, 'glow-soft')
+        .setScale(scale * 1.4)
+        .setTint(0xf2c94c)
+        .setBlendMode(Phaser.BlendModes.ADD)
+        .setAlpha(0.08)
+        .setDepth(-3);
+    }
+  } else if (theme.id === 'foundry-bronze') {
+    const count = 7;
+    for (let i = 0; i < count; i++) {
+      const lx = ((i + 0.4) / count) * worldW;
+      const ly = 11 * TILE_SIZE;
+      scene.add
+        .image(lx, ly, 'glow-soft')
+        .setScale(4.2)
+        .setTint(0xffb74d)
+        .setBlendMode(Phaser.BlendModes.ADD)
+        .setAlpha(0.16)
+        .setDepth(-2);
+    }
+  } else if (theme.id === 'grav-violet') {
+    const count = 7;
+    for (let i = 0; i < count; i++) {
+      const rx = ((i + 0.5) / count) * worldW;
+      const ry = i % 2 === 0 ? 12 * TILE_SIZE : 15 * TILE_SIZE;
+      const ring = scene.add.graphics().setDepth(-2);
+      ring.lineStyle(2, i % 2 === 0 ? 0xc084fc : 0x56cfe1, 0.28);
+      ring.strokePoints(
+        [
+          new Phaser.Geom.Point(0, -34),
+          new Phaser.Geom.Point(34, 0),
+          new Phaser.Geom.Point(0, 34),
+          new Phaser.Geom.Point(-34, 0),
+        ],
+        true
+      );
+      ring.setPosition(rx, ry);
+      scene.tweens.add({
+        targets: ring,
+        y: ry - 18,
+        angle: i % 2 === 0 ? 18 : -18,
+        duration: 2800 + (i % 3) * 400,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut',
+      });
+    }
+  } else if (theme.id === 'micro-emerald') {
+    const count = 8;
+    for (let i = 0; i < count; i++) {
+      const bx = ((i + 0.5) / count) * worldW;
+      const by = i % 2 === 0 ? 11 * TILE_SIZE : 14 * TILE_SIZE;
+      scene.add
+        .image(bx, by, 'glow-soft')
+        .setScale(2.6)
+        .setTint(i % 2 === 0 ? 0x34d399 : 0xf8e48e)
+        .setBlendMode(Phaser.BlendModes.ADD)
+        .setAlpha(0.14)
+        .setDepth(-2);
+    }
+  } else if (theme.id === 'chaos-void') {
+    const count = 7;
+    for (let i = 0; i < count; i++) {
+      const sx = ((i + 0.5) / count) * worldW;
+      const sy = i % 2 === 0 ? 12 * TILE_SIZE : 15 * TILE_SIZE;
+      const shard = scene.add.graphics().setDepth(-2);
+      const col = i % 2 === 0 ? 0x5eead4 : 0xc4b5fd;
+      shard.fillStyle(col, 0.14);
+      shard.lineStyle(2, col, 0.34);
+      shard.beginPath();
+      shard.moveTo(0, -38);
+      shard.lineTo(18, 0);
+      shard.lineTo(0, 38);
+      shard.lineTo(-18, 0);
+      shard.closePath();
+      shard.fillPath();
+      shard.strokePath();
+      shard.setPosition(sx, sy);
+      scene.tweens.add({
+        targets: shard,
+        angle: i % 2 === 0 ? 360 : -360,
+        duration: 14000 + (i % 3) * 3500,
+        repeat: -1,
+        ease: 'Linear',
+      });
+    }
+  } else if (theme.id === 'home-hearth') {
+    const count = 5;
+    for (let i = 0; i < count; i++) {
+      const hx = ((i + 0.5) / count) * worldW;
+      scene.add
+        .image(hx, 18 * TILE_SIZE, 'glow-soft')
+        .setScale(3.8)
+        .setTint(0xffd166)
+        .setBlendMode(Phaser.BlendModes.ADD)
+        .setAlpha(0.16)
+        .setDepth(-2);
+    }
   }
 
   // Soft additive light pool behind optional crystal (amethyst-gold, zero coral/lime clash)
@@ -224,17 +873,17 @@ export function buildEnvironmentProps(scene: Phaser.Scene, level: LevelData): vo
     .setAlpha(0.22)
     .setDepth(3);
 
-  // Subtle slow-drifting dimensional dust particles across viewport
+  // World-themed drifting ambient particles across viewport
   const dust = scene.add.particles(0, 0, 'pixel-dot', {
     x: { min: 0, max: GAME_WIDTH },
     y: { min: 0, max: GAME_HEIGHT },
     lifespan: { min: 4500, max: 8000 },
-    speedX: { min: -14, max: -4 },
-    speedY: { min: -8, max: 8 },
-    scale: { min: 0.4, max: 0.9 },
-    alpha: { start: 0, end: 0.28 },
-    tint: [PALETTE.TILE_HIGHLIGHT, PALETTE.PORTAL_A],
-    frequency: 240,
+    speedX: theme.particles.speedX,
+    speedY: theme.particles.speedY,
+    scale: { min: 0.45, max: 0.95 },
+    alpha: { start: 0, end: theme.particles.alphaEnd },
+    tint: theme.particles.tint,
+    frequency: 220,
     quantity: 1,
   });
   dust.setScrollFactor(0).setDepth(-8);

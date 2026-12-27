@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { createParallaxBackdrop, type ParallaxBackdrop } from '../art/environment.ts';
+import { getWorldThemeForLevel } from '../art/themes.ts';
 import { sfx } from '../audio/sfx.ts';
 import { GAME_HEIGHT, GAME_WIDTH, PALETTE } from '../constants.ts';
 import { ALL_LEVEL_IDS, getLevelById, getNextLevel } from '../levels/index.ts';
@@ -37,9 +38,13 @@ export class RecordsScene extends Phaser.Scene {
   }
 
   create(): void {
-    this.cameras.main.setBackgroundColor(PALETTE.BG_DEEP);
+    const lvl = getLevelById(this.dataPayload.levelId);
+    const nextLvl = getNextLevel(lvl.id);
+    const theme = getWorldThemeForLevel(lvl);
+
+    this.cameras.main.setBackgroundColor(theme.bgDeepHex);
     this.game.canvas.style.cursor = 'default';
-    this.backdrop = createParallaxBackdrop(this);
+    this.backdrop = createParallaxBackdrop(this, theme.id);
     this.scrollAcc = 0;
     this.add
       .particles(0, 0, 'pixel-dot', {
@@ -50,14 +55,11 @@ export class RecordsScene extends Phaser.Scene {
         speedY: { min: -14, max: 4 },
         scale: { min: 0.6, max: 1.2 },
         alpha: { start: 0, end: 0.45 },
-        tint: [PALETTE.EXIT_GOLD, PALETTE.PORTAL_A, PALETTE.PORTAL_B],
+        tint: [PALETTE.EXIT_GOLD, theme.accentHex, PALETTE.PORTAL_B],
         frequency: 170,
         quantity: 1,
       })
       .setDepth(-8);
-
-    const lvl = getLevelById(this.dataPayload.levelId);
-    const nextLvl = getNextLevel(lvl.id);
     const profiles = loadProfiles();
     const g = getLevelRecord(profiles.georgie, lvl.id);
     const r = getLevelRecord(profiles.rene, lvl.id);
