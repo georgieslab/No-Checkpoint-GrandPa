@@ -252,6 +252,74 @@ function drawBgFar(ctx: CanvasRenderingContext2D, W: number, H: number, theme: W
       break;
     }
 
+    case 'polar-glacier': {
+      // Crisp arctic aurora curtains (ice-cyan & pale mint — zero coral!)
+      const auroras = [
+        { y: 95, color: 'rgba(56, 189, 248, 0.14)', amp: 20, phase: 0.4 },
+        { y: 150, color: 'rgba(125, 211, 252, 0.11)', amp: 24, phase: 2.1 },
+        { y: 205, color: 'rgba(94, 234, 212, 0.08)', amp: 16, phase: 3.7 },
+      ];
+      for (const a of auroras) {
+        ctx.fillStyle = a.color;
+        ctx.beginPath();
+        for (let x = 0; x <= W; x += 16) {
+          const y = a.y + Math.sin((x / W) * Math.PI * 2 + a.phase) * a.amp;
+          if (x === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        for (let x = W; x >= 0; x -= 16) {
+          const y = a.y + 34 + Math.sin((x / W) * Math.PI * 2 + a.phase + 0.5) * a.amp;
+          ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Sparkling ice-stars
+      for (let i = 0; i < 58; i++) {
+        const sx = (i * 73 + 29) % W;
+        const sy = (i * 43 + 13) % (H - 120);
+        ctx.fillStyle = i % 8 === 0 ? '#bae6fd' : i % 3 === 0 ? '#38bdf8' : '#1b4f78';
+        ctx.fillRect(sx, sy, i % 9 === 0 ? 2 : 1, i % 9 === 0 ? 2 : 1);
+      }
+
+      // Jagged frozen glacier & cryo-crystal spires
+      const spires = [
+        { x: 14, w: 66, peak: 210 },
+        { x: 96, w: 92, peak: 145 },
+        { x: 204, w: 72, peak: 225 },
+        { x: 298, w: 104, peak: 120 },
+        { x: 420, w: 78, peak: 185 },
+      ];
+      for (const s of spires) {
+        ctx.fillStyle = '#0d2b45';
+        ctx.beginPath();
+        ctx.moveTo(s.x, H);
+        ctx.lineTo(s.x + s.w * 0.45, s.peak);
+        ctx.lineTo(s.x + s.w, H);
+        ctx.closePath();
+        ctx.fill();
+
+        // Lit glacial facet
+        ctx.fillStyle = '#184b73';
+        ctx.beginPath();
+        ctx.moveTo(s.x + s.w * 0.45, s.peak);
+        ctx.lineTo(s.x + s.w * 0.22, H);
+        ctx.lineTo(s.x, H);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = 'rgba(125, 211, 252, 0.28)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(s.x, H);
+        ctx.lineTo(s.x + s.w * 0.45, s.peak);
+        ctx.lineTo(s.x + s.w, H);
+        ctx.stroke();
+      }
+      break;
+    }
+
     case 'micro-emerald': {
       // Subtle grid of deep emerald PCB
       ctx.strokeStyle = 'rgba(52, 211, 153, 0.08)';
@@ -310,6 +378,75 @@ function drawBgFar(ctx: CanvasRenderingContext2D, W: number, H: number, theme: W
       break;
     }
 
+    case 'solar-vault': {
+      // Giant sunlit circular sun-dial archway with subtle golden radial rays
+      const sx = W / 2;
+      const sy = 240;
+      const sunGrad = ctx.createRadialGradient(sx, sy, 12, sx, sy, 230);
+      sunGrad.addColorStop(0, 'rgba(245, 208, 97, 0.22)');
+      sunGrad.addColorStop(0.5, 'rgba(212, 162, 56, 0.08)');
+      sunGrad.addColorStop(1, 'rgba(24, 19, 8, 0)');
+      ctx.fillStyle = sunGrad;
+      ctx.fillRect(0, 0, W, H);
+
+      // Subtle sun-dial radial rays
+      ctx.strokeStyle = 'rgba(245, 208, 97, 0.09)';
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(sx + Math.cos(a) * 64, sy + Math.sin(a) * 64);
+        ctx.lineTo(sx + Math.cos(a) * 210, sy + Math.sin(a) * 210);
+        ctx.stroke();
+      }
+
+      // Stepped golden sun-dial concentric rings
+      ctx.strokeStyle = 'rgba(212, 162, 56, 0.30)';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(sx, sy, 96, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(45, 212, 191, 0.22)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(sx, sy, 74, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Stepped desert-sandstone pyramid-vault silhouettes
+      const drawPyramid = (px: number, baseW: number, h: number, color: string, rim: string) => {
+        const steps = 6;
+        for (let st = 0; st < steps; st++) {
+          const frac = (st + 1) / steps;
+          const sw = Math.round(baseW * frac);
+          const sh = Math.round(h / steps);
+          const y = H - 60 - (steps - st) * sh;
+          ctx.fillStyle = color;
+          ctx.fillRect(Math.round(px - sw / 2), y, sw, sh + 1);
+          ctx.fillStyle = rim;
+          ctx.fillRect(Math.round(px - sw / 2), y, sw, 2);
+        }
+      };
+      drawPyramid(96, 170, 170, '#241b0c', '#523e1a');
+      drawPyramid(416, 190, 200, '#21190b', '#4d3a18');
+
+      // Slender sandstone obelisks with tiny turquoise rune dots
+      for (const ox of [188, 324]) {
+        ctx.fillStyle = '#291f0e';
+        ctx.fillRect(ox - 10, 168, 20, H - 168);
+        ctx.beginPath();
+        ctx.moveTo(ox - 10, 168);
+        ctx.lineTo(ox, 146);
+        ctx.lineTo(ox + 10, 168);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#2dd4bf';
+        for (let ry = 196; ry < H - 80; ry += 38) {
+          ctx.fillRect(ox - 2, ry, 4, 8);
+        }
+      }
+      break;
+    }
+
     case 'chaos-void': {
       // Dimensional aurora ribbons (cyan, violet, soft gold — zero coral!)
       const ribbons = [
@@ -354,6 +491,63 @@ function drawBgFar(ctx: CanvasRenderingContext2D, W: number, H: number, theme: W
         ctx.moveTo(s.x + s.tilt, s.y);
         ctx.lineTo(s.x, H);
         ctx.stroke();
+      }
+      break;
+    }
+
+    case 'astral-eclipse': {
+      // Dense deep-space starfield
+      for (let i = 0; i < 84; i++) {
+        const sx = (i * 67 + 19) % W;
+        const sy = (i * 53 + 7) % H;
+        ctx.fillStyle = i % 11 === 0 ? '#fde047' : i % 5 === 0 ? '#e2e8f0' : '#475569';
+        ctx.fillRect(sx, sy, i % 13 === 0 ? 2 : 1, i % 13 === 0 ? 2 : 1);
+      }
+
+      // Massive glowing solar eclipse core & golden-white corona
+      const ex = W / 2;
+      const ey = 196;
+      const corona = ctx.createRadialGradient(ex, ey, 46, ex, ey, 168);
+      corona.addColorStop(0, 'rgba(253, 224, 71, 0.55)');
+      corona.addColorStop(0.22, 'rgba(254, 249, 195, 0.28)');
+      corona.addColorStop(0.55, 'rgba(148, 163, 184, 0.12)');
+      corona.addColorStop(1, 'rgba(5, 7, 13, 0)');
+      ctx.fillStyle = corona;
+      ctx.fillRect(0, 0, W, H);
+
+      // Lensing orbital arcs
+      ctx.strokeStyle = 'rgba(203, 213, 225, 0.22)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(ex, ey, 140, 26, -0.14, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(253, 224, 71, 0.26)';
+      ctx.beginPath();
+      ctx.arc(ex, ey, 60, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Pitch-black singularity disc
+      ctx.fillStyle = '#030408';
+      ctx.beginPath();
+      ctx.arc(ex, ey, 54, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#fef9c3';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(ex, ey, 55, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Distant monolithic titanium star-gates
+      for (const gx of [68, 444]) {
+        ctx.fillStyle = '#121826';
+        ctx.fillRect(gx - 22, 132, 44, H - 132);
+        ctx.fillStyle = '#24304a';
+        ctx.fillRect(gx - 22, 132, 4, H - 132);
+        ctx.fillRect(gx - 22, 132, 44, 4);
+        ctx.fillStyle = '#64748b';
+        for (let gy = 172; gy < H - 40; gy += 48) {
+          ctx.fillRect(gx - 10, gy, 20, 3);
+        }
       }
       break;
     }
@@ -564,6 +758,55 @@ function drawBgMid(ctx: CanvasRenderingContext2D, W: number, H: number, theme: W
       break;
     }
 
+    case 'polar-glacier': {
+      // Heavy frosted cryo-columns with icy blue coolant frost bands
+      for (const cx of [56, 240, 424]) {
+        ctx.fillStyle = '#0e283e';
+        ctx.fillRect(cx - 12, 0, 24, H);
+        ctx.fillStyle = '#1e4e73';
+        ctx.fillRect(cx - 10, 0, 5, H);
+        ctx.fillStyle = '#091b2b';
+        ctx.fillRect(cx + 8, 0, 4, H);
+        for (let cy = 44; cy < H; cy += 76) {
+          ctx.fillStyle = '#2a6c9c';
+          ctx.fillRect(cx - 14, cy, 28, 6);
+          ctx.fillStyle = '#7dd3fc';
+          ctx.fillRect(cx - 11, cy + 2, 22, 2);
+        }
+      }
+
+      // Ceiling cryo-arch & hanging crystalline icicle clusters
+      ctx.fillStyle = '#0d263b';
+      ctx.fillRect(0, 0, W, 18);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(0, 18, W, 2);
+      const clusters = [112, 168, 304, 360, 480];
+      for (const ix of clusters) {
+        const icicles = [
+          { dx: -10, h: 34 },
+          { dx: 0, h: 52 },
+          { dx: 10, h: 28 },
+        ];
+        for (const ic of icicles) {
+          ctx.fillStyle = 'rgba(125, 211, 252, 0.34)';
+          ctx.beginPath();
+          ctx.moveTo(ix + ic.dx - 4, 20);
+          ctx.lineTo(ix + ic.dx + 4, 20);
+          ctx.lineTo(ix + ic.dx, 20 + ic.h);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = 'rgba(186, 230, 253, 0.45)';
+          ctx.beginPath();
+          ctx.moveTo(ix + ic.dx - 3, 20);
+          ctx.lineTo(ix + ic.dx, 20);
+          ctx.lineTo(ix + ic.dx, 20 + ic.h);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+      break;
+    }
+
     case 'micro-emerald': {
       // Vertical gold-rimmed circuit ribbons & glowing emerald/gold solder-via nodes
       for (const cx of [64, 192, 320, 448]) {
@@ -588,6 +831,47 @@ function drawBgMid(ctx: CanvasRenderingContext2D, W: number, H: number, theme: W
       break;
     }
 
+    case 'solar-vault': {
+      // Carved ochre temple-tech columns inlaid with glowing turquoise rune-circuit strips
+      for (const cx of [52, 236, 420]) {
+        ctx.fillStyle = '#291f0e';
+        ctx.fillRect(cx - 14, 0, 28, H);
+        ctx.fillStyle = '#473619';
+        ctx.fillRect(cx - 12, 0, 5, H);
+        ctx.fillStyle = '#1f170a';
+        ctx.fillRect(cx + 10, 0, 4, H);
+        // Turquoise rune inlay
+        ctx.fillStyle = 'rgba(45, 212, 191, 0.48)';
+        ctx.fillRect(cx - 1, 24, 3, H - 48);
+        for (let cy = 48; cy < H; cy += 72) {
+          ctx.fillStyle = '#8c6921';
+          ctx.fillRect(cx - 16, cy, 32, 6);
+          ctx.fillStyle = '#f5d061';
+          ctx.fillRect(cx - 6, cy + 2, 12, 2);
+        }
+      }
+      // Suspended brass astrolabe hoops
+      for (const ax of [144, 328]) {
+        ctx.fillStyle = '#8c6921';
+        ctx.fillRect(ax - 1, 0, 2, 118);
+        ctx.strokeStyle = 'rgba(245, 208, 97, 0.55)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(ax, 146, 28, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(45, 212, 191, 0.42)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(ax, 146, 20, 10, 0.35, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#261d0d';
+      ctx.fillRect(0, 0, W, 18);
+      ctx.fillStyle = '#d4a238';
+      ctx.fillRect(0, 18, W, 2);
+      break;
+    }
+
     case 'chaos-void': {
       // Shattered crystalline columns with prismatic cyan-violet energy veins
       for (const cx of [68, 240, 412]) {
@@ -604,6 +888,40 @@ function drawBgMid(ctx: CanvasRenderingContext2D, W: number, H: number, theme: W
         ctx.lineTo(cx - 2, 258);
         ctx.stroke();
       }
+      break;
+    }
+
+    case 'astral-eclipse': {
+      // Sleek dark-titanium singularity struts with silver-blue & pale-gold calibration nodes
+      for (const cx of [64, 256, 448]) {
+        ctx.fillStyle = '#121826';
+        ctx.fillRect(cx - 10, 0, 20, H);
+        ctx.fillStyle = '#2a354d';
+        ctx.fillRect(cx - 8, 0, 3, H);
+        ctx.fillStyle = '#090c14';
+        ctx.fillRect(cx + 7, 0, 3, H);
+        for (let cy = 54; cy < H; cy += 82) {
+          ctx.fillStyle = '#475569';
+          ctx.fillRect(cx - 13, cy, 26, 4);
+          ctx.fillStyle = cy % 164 === 0 ? '#fde047' : '#94a3b8';
+          ctx.fillRect(cx - 3, cy + 1, 6, 2);
+        }
+      }
+      // Subtle orbital arc brackets linking struts
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
+      ctx.lineWidth = 2;
+      for (const bx of [160, 352]) {
+        ctx.beginPath();
+        ctx.arc(bx, 180, 62, 0.15 * Math.PI, 0.85 * Math.PI);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(bx, 340, 62, 1.15 * Math.PI, 1.85 * Math.PI);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#0f1524';
+      ctx.fillRect(0, 0, W, 16);
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(0, 16, W, 2);
       break;
     }
 
@@ -801,6 +1119,98 @@ export function buildEnvironmentProps(
         repeat: -1,
         ease: 'Sine.easeInOut',
       });
+    }
+  } else if (theme.id === 'polar-glacier') {
+    const count = 7;
+    for (let i = 0; i < count; i++) {
+      const rx = ((i + 0.5) / count) * worldW;
+      const ry = i % 2 === 0 ? 11 * TILE_SIZE : 15 * TILE_SIZE;
+      const turbine = scene.add.graphics().setDepth(-2);
+      turbine.lineStyle(2, 0x7dd3fc, 0.24);
+      turbine.strokeCircle(0, 0, 34);
+      turbine.strokeCircle(0, 0, 20);
+      for (let b = 0; b < 6; b++) {
+        const a = (b / 6) * Math.PI * 2;
+        turbine.lineBetween(Math.cos(a) * 20, Math.sin(a) * 20, Math.cos(a) * 42, Math.sin(a) * 42);
+      }
+      turbine.setPosition(rx, ry);
+      scene.tweens.add({
+        targets: turbine,
+        angle: i % 2 === 0 ? 360 : -360,
+        duration: 16000 + (i % 3) * 3500,
+        repeat: -1,
+        ease: 'Linear',
+      });
+      scene.add
+        .image(rx, ry, 'glow-soft')
+        .setScale(3.2)
+        .setTint(0x38bdf8)
+        .setBlendMode(Phaser.BlendModes.ADD)
+        .setAlpha(0.12)
+        .setDepth(-3);
+    }
+  } else if (theme.id === 'solar-vault') {
+    const count = 7;
+    for (let i = 0; i < count; i++) {
+      const ax = ((i + 0.5) / count) * worldW;
+      const ay = i % 2 === 0 ? 11 * TILE_SIZE : 14 * TILE_SIZE;
+      const astro = scene.add.graphics().setDepth(-2);
+      astro.lineStyle(2, 0xf5d061, 0.26);
+      astro.strokeCircle(0, 0, 30);
+      astro.lineStyle(2, 0x2dd4bf, 0.26);
+      astro.strokePoints(
+        [
+          new Phaser.Geom.Point(0, -40),
+          new Phaser.Geom.Point(40, 0),
+          new Phaser.Geom.Point(0, 40),
+          new Phaser.Geom.Point(-40, 0),
+        ],
+        true
+      );
+      astro.setPosition(ax, ay);
+      scene.tweens.add({
+        targets: astro,
+        angle: i % 2 === 0 ? 360 : -360,
+        duration: 20000 + (i % 3) * 4000,
+        repeat: -1,
+        ease: 'Linear',
+      });
+      scene.add
+        .image(ax, ay, 'glow-soft')
+        .setScale(3.4)
+        .setTint(0xf5d061)
+        .setBlendMode(Phaser.BlendModes.ADD)
+        .setAlpha(0.13)
+        .setDepth(-3);
+    }
+  } else if (theme.id === 'astral-eclipse') {
+    const count = 7;
+    for (let i = 0; i < count; i++) {
+      const ex = ((i + 0.5) / count) * worldW;
+      const ey = i % 2 === 0 ? 11 * TILE_SIZE : 15 * TILE_SIZE;
+      const halo = scene.add.graphics().setDepth(-2);
+      halo.lineStyle(2, 0xfde047, 0.24);
+      halo.strokeCircle(0, 0, 26);
+      halo.lineStyle(1, 0x94a3b8, 0.24);
+      halo.strokeCircle(0, 0, 42);
+      halo.setPosition(ex, ey);
+      scene.tweens.add({
+        targets: halo,
+        scaleX: 1.14,
+        scaleY: 1.14,
+        alpha: 0.45,
+        duration: 3200 + (i % 3) * 500,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut',
+      });
+      scene.add
+        .image(ex, ey, 'glow-soft')
+        .setScale(3.2)
+        .setTint(0xfde047)
+        .setBlendMode(Phaser.BlendModes.ADD)
+        .setAlpha(0.09)
+        .setDepth(-3);
     }
   } else if (theme.id === 'micro-emerald') {
     const count = 8;
