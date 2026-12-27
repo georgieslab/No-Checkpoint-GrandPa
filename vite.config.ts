@@ -37,7 +37,7 @@ function findPublicAsset(candidates: string[]): string | null {
   const publicDir = path.resolve(process.cwd(), 'public');
   for (const name of candidates) {
     if (fs.existsSync(path.join(publicDir, name))) {
-      return `/${name}`;
+      return `./${name}`;
     }
   }
   return null;

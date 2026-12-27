@@ -1,5 +1,7 @@
 # No Checkpoints, Grandpa
 
+**Play online (GitHub Pages):** https://georgieslab.github.io/No-Checkpoint-GrandPa/
+
 A private 2D dimension-hopping **precision platformer**. Hard by default. One hit, zero checkpoints, instant respawn (`< 0.5s`), escalating earpiece panic from your grandson, and side-by-side rivalry records between **Georgie** and **René**.
 
 ## Quick Start
