@@ -3,7 +3,10 @@ import type { LevelData } from '../types/level.ts';
 export type WorldThemeId =
   | 'lab-teal'
   | 'foundry-bronze'
+  | 'abyssal-ocean'
   | 'chrono-indigo'
+  | 'brass-steamworks'
+  | 'twilight-orchid'
   | 'grav-violet'
   | 'polar-glacier'
   | 'micro-emerald'
@@ -181,6 +184,59 @@ const THEMES: Record<WorldThemeId, WorldTheme> = {
     },
   },
 
+  'abyssal-ocean': {
+    id: 'abyssal-ocean',
+    tilesetKey: 'tileset-abyssal-ocean',
+    bgFarKey: 'bg-far-abyssal-ocean',
+    bgMidKey: 'bg-mid-abyssal-ocean',
+    bgDeepHex: 0x041524,
+    accentHex: 0x2dd4bf,
+    accentCss: '#2dd4bf',
+    stencilCss: '#18546b',
+    stencilPrefix: 'ABYSS',
+    signBg: 0x062030,
+    signBorder: 0x2dd4bf,
+    skyStops: ['#03121e', '#052236', '#08344f'],
+    tile: {
+      base: '#0c2a3d',
+      seam: '#071a26',
+      bevelOuter: '#123952',
+      bevelInner: '#092233',
+      innerFill: '#0f3247',
+      rivetHi: '#246082',
+      rivetLo: '#061520',
+      sheen: '#174866',
+      edgeShadow: '#061724',
+      leftMid: '#184b6b',
+      leftHi: '#2979a3',
+      rightMid: '#133d57',
+      rightHi: '#22658a',
+      botLine: '#194d69',
+      botFill: '#051521',
+      botBracket: '#0e2f42',
+      topMid: '#0f766e',
+      topHi: '#14b8a6',
+      topBright: '#2dd4bf',
+      treadNotch: '#0b524c',
+      treadGlint: '#99f6e4',
+      cornerL: '#ccfbf1',
+      cornerR: '#5eead4',
+      pipeMid: '#12425e',
+      pipeHi: '#2dd4bf',
+      pipeClamp: '#071d2b',
+      ventFill: '#061724',
+      ventSlat: '#1d5a7a',
+      braceLo: '#081f2e',
+      braceHi: '#287194',
+    },
+    particles: {
+      tint: [0x2dd4bf, 0x99f6e4, 0x38bdf8],
+      speedX: { min: -6, max: 6 },
+      speedY: { min: -22, max: -8 },
+      alphaEnd: 0.36,
+    },
+  },
+
   'chrono-indigo': {
     id: 'chrono-indigo',
     tilesetKey: 'tileset-chrono-indigo',
@@ -231,6 +287,112 @@ const THEMES: Record<WorldThemeId, WorldTheme> = {
       speedX: { min: -6, max: 6 },
       speedY: { min: 8, max: 20 },
       alphaEnd: 0.34,
+    },
+  },
+
+  'brass-steamworks': {
+    id: 'brass-steamworks',
+    tilesetKey: 'tileset-brass-steamworks',
+    bgFarKey: 'bg-far-brass-steamworks',
+    bgMidKey: 'bg-mid-brass-steamworks',
+    bgDeepHex: 0x0e1f1e,
+    accentHex: 0xe6be63,
+    accentCss: '#e6be63',
+    stencilCss: '#2e6359',
+    stencilPrefix: 'STEAM',
+    signBg: 0x132b28,
+    signBorder: 0xd4a64a,
+    skyStops: ['#0d1c1c', '#162e2c', '#20403b'],
+    tile: {
+      base: '#1b3b36',
+      seam: '#102421',
+      bevelOuter: '#244d46',
+      bevelInner: '#142e2a',
+      innerFill: '#20453f',
+      rivetHi: '#427d72',
+      rivetLo: '#0d1c1a',
+      sheen: '#2b5951',
+      edgeShadow: '#0d1f1c',
+      leftMid: '#31635a',
+      leftHi: '#4b8f82',
+      rightMid: '#28524a',
+      rightHi: '#3d786d',
+      botLine: '#2d5c53',
+      botFill: '#0c1c1a',
+      botBracket: '#1a3833',
+      topMid: '#8a6826',
+      topHi: '#b88933',
+      topBright: '#d4a64a',
+      treadNotch: '#5e4517',
+      treadGlint: '#f0cc78',
+      cornerL: '#fae4aa',
+      cornerR: '#e6be63',
+      pipeMid: '#2b574e',
+      pipeHi: '#d4a64a',
+      pipeClamp: '#132926',
+      ventFill: '#0f211e',
+      ventSlat: '#3d7569',
+      braceLo: '#142b27',
+      braceHi: '#b88933',
+    },
+    particles: {
+      tint: [0xf0cc78, 0x99f6e4, 0xd4a64a],
+      speedX: { min: -8, max: 8 },
+      speedY: { min: -20, max: -6 },
+      alphaEnd: 0.34,
+    },
+  },
+
+  'twilight-orchid': {
+    id: 'twilight-orchid',
+    tilesetKey: 'tileset-twilight-orchid',
+    bgFarKey: 'bg-far-twilight-orchid',
+    bgMidKey: 'bg-mid-twilight-orchid',
+    bgDeepHex: 0x150d26,
+    accentHex: 0xf7e396,
+    accentCss: '#f7e396',
+    stencilCss: '#4c3278',
+    stencilPrefix: 'BREACH',
+    signBg: 0x1e1133,
+    signBorder: 0xe8c55a,
+    skyStops: ['#140c24', '#211338', '#2f1c4f'],
+    tile: {
+      base: '#281840',
+      seam: '#180e29',
+      bevelOuter: '#352154',
+      bevelInner: '#1f1233',
+      innerFill: '#2f1d4a',
+      rivetHi: '#5e3d94',
+      rivetLo: '#140b21',
+      sheen: '#3f2763',
+      edgeShadow: '#150c24',
+      leftMid: '#4f558f',
+      leftHi: '#818cf8',
+      rightMid: '#453578',
+      rightHi: '#6f59bd',
+      botLine: '#4a3375',
+      botFill: '#120a1f',
+      botBracket: '#291a42',
+      topMid: '#947526',
+      topHi: '#c79e34',
+      topBright: '#e8c55a',
+      treadNotch: '#634d17',
+      treadGlint: '#f7e396',
+      cornerL: '#fcf0bc',
+      cornerR: '#e8c55a',
+      pipeMid: '#3d2a61',
+      pipeHi: '#818cf8',
+      pipeClamp: '#1a0f2b',
+      ventFill: '#160d24',
+      ventSlat: '#553c82',
+      braceLo: '#1d1230',
+      braceHi: '#818cf8',
+    },
+    particles: {
+      tint: [0xf7e396, 0xc4b5fd, 0x818cf8],
+      speedX: { min: -12, max: 12 },
+      speedY: { min: -10, max: 10 },
+      alphaEnd: 0.36,
     },
   },
 
@@ -614,8 +776,17 @@ export function getWorldTheme(id: WorldThemeId): WorldTheme {
 
 export function getWorldThemeForLevel(level: LevelData): WorldTheme {
   if (level.quietHome) return THEMES['home-hearth'];
-  if (level.id === 'dim-05-capacitor-foundry' || level.id === 'dim-06-rift-terminus') {
+  if (level.id === 'dim-05-capacitor-foundry') {
     return THEMES['foundry-bronze'];
+  }
+  if (level.id === 'dim-06-rift-terminus') {
+    return THEMES['abyssal-ocean'];
+  }
+  if (level.id === 'dim-09-deja-vu-duct' || level.id === 'dim-10-clockwork-shaft') {
+    return THEMES['brass-steamworks'];
+  }
+  if (level.id === 'dim-11-split-second-foundry' || level.id === 'dim-12-causality-breach') {
+    return THEMES['twilight-orchid'];
   }
   if (
     level.id === 'dim-16-polarity-turbine' ||

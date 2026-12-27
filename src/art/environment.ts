@@ -171,6 +171,79 @@ function drawBgFar(ctx: CanvasRenderingContext2D, W: number, H: number, theme: W
       break;
     }
 
+    case 'abyssal-ocean': {
+      // Descending underwater caustic light shafts
+      const shafts = [
+        { x: 48, w: 68 },
+        { x: 204, w: 92 },
+        { x: 376, w: 74 },
+      ];
+      for (const sh of shafts) {
+        const sg = ctx.createLinearGradient(0, 0, 0, H);
+        sg.addColorStop(0, 'rgba(45, 212, 191, 0.16)');
+        sg.addColorStop(0.6, 'rgba(45, 212, 191, 0.04)');
+        sg.addColorStop(1, 'rgba(3, 18, 30, 0)');
+        ctx.fillStyle = sg;
+        ctx.beginPath();
+        ctx.moveTo(sh.x, 0);
+        ctx.lineTo(sh.x + sh.w, 0);
+        ctx.lineTo(sh.x + sh.w + 46, H);
+        ctx.lineTo(sh.x + 28, H);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Sweeping sonar-radar concentric arcs
+      ctx.strokeStyle = 'rgba(45, 212, 191, 0.16)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(256, 260, 110, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(256, 260, 175, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Deep ocean hull bulkheads with circular glowing submarine portholes
+      const hulls = [
+        { x: 22, w: 92, y: 110 },
+        { x: 296, w: 116, y: 140 },
+      ];
+      for (const h of hulls) {
+        ctx.fillStyle = '#061c2b';
+        ctx.fillRect(h.x, h.y, h.w, H - h.y);
+        ctx.fillStyle = '#12425e';
+        ctx.fillRect(h.x, h.y, 3, H - h.y);
+        ctx.fillRect(h.x, h.y, h.w, 3);
+        for (let py = h.y + 44; py < H - 56; py += 76) {
+          for (let px = h.x + 28; px < h.x + h.w - 18; px += 46) {
+            ctx.fillStyle = '#144c69';
+            ctx.beginPath();
+            ctx.arc(px, py, 12, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#14b8a6';
+            ctx.beginPath();
+            ctx.arc(px, py, 8, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#99f6e4';
+            ctx.fillRect(px - 4, py - 4, 3, 3);
+          }
+        }
+      }
+
+      // Distant hydrothermal rift spires
+      for (const sp of [158, 194, 446]) {
+        const sh = sp === 158 ? 140 : sp === 194 ? 95 : 165;
+        ctx.fillStyle = '#072233';
+        ctx.beginPath();
+        ctx.moveTo(sp - 22, H);
+        ctx.lineTo(sp, H - sh);
+        ctx.lineTo(sp + 22, H);
+        ctx.closePath();
+        ctx.fill();
+      }
+      break;
+    }
+
     case 'chrono-indigo': {
       // Deep starry midnight-indigo observatory sky
       for (let i = 0; i < 64; i++) {
@@ -204,6 +277,160 @@ function drawBgFar(ctx: CanvasRenderingContext2D, W: number, H: number, theme: W
           ctx.fillStyle = '#d9b555';
           ctx.fillRect(ax + 11, wy + 2, 4, 8);
         }
+      }
+      break;
+    }
+
+    case 'brass-steamworks': {
+      // Rising soft steam mist plumes at bottom
+      const mist = ctx.createLinearGradient(0, H * 0.45, 0, H);
+      mist.addColorStop(0, 'rgba(153, 246, 228, 0)');
+      mist.addColorStop(1, 'rgba(153, 246, 228, 0.12)');
+      ctx.fillStyle = mist;
+      ctx.fillRect(0, H * 0.45, W, H * 0.55);
+
+      // Massive rounded riveted boiler domes
+      const domes = [
+        { x: 96, y: 210, r: 62 },
+        { x: 378, y: 190, r: 74 },
+      ];
+      for (const d of domes) {
+        ctx.fillStyle = '#122926';
+        ctx.fillRect(d.x - d.r, d.y, d.r * 2, H - d.y);
+        ctx.beginPath();
+        ctx.arc(d.x, d.y, d.r, Math.PI, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#3d7569';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(d.x, d.y, d.r - 2, Math.PI, Math.PI * 2);
+        ctx.stroke();
+        // Horizontal brass bands
+        for (let by = d.y + 38; by < H - 20; by += 64) {
+          ctx.fillStyle = '#8a6826';
+          ctx.fillRect(d.x - d.r, by, d.r * 2, 5);
+        }
+      }
+
+      // Circular brass pressure-gauge dials with tick marks & needles
+      const gauges = [
+        { x: 244, y: 164, r: 44 },
+        { x: 96, y: 280, r: 30 },
+        { x: 378, y: 268, r: 34 },
+      ];
+      for (const g of gauges) {
+        ctx.fillStyle = '#0d1f1c';
+        ctx.beginPath();
+        ctx.arc(g.x, g.y, g.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#b88933';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(g.x, g.y, g.r - 2, 0, Math.PI * 2);
+        ctx.stroke();
+        for (let i = 0; i < 8; i++) {
+          const a = Math.PI * 0.75 + (i / 7) * Math.PI * 1.5;
+          ctx.strokeStyle = '#f0cc78';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(g.x + Math.cos(a) * (g.r - 12), g.y + Math.sin(a) * (g.r - 12));
+          ctx.lineTo(g.x + Math.cos(a) * (g.r - 6), g.y + Math.sin(a) * (g.r - 6));
+          ctx.stroke();
+        }
+        // Needle
+        ctx.strokeStyle = '#99f6e4';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(g.x, g.y);
+        ctx.lineTo(g.x + g.r * 0.45, g.y - g.r * 0.42);
+        ctx.stroke();
+      }
+
+      // Diagonal steam-bridge truss
+      ctx.fillStyle = '#1d3d37';
+      ctx.fillRect(0, 324, W, 8);
+      for (let tx = 0; tx < W; tx += 32) {
+        ctx.fillRect(tx, 304, 2, 24);
+        for (let d = 0; d < 20; d += 2) {
+          ctx.fillRect(tx + d, 304 + d, 2, 2);
+        }
+      }
+      break;
+    }
+
+    case 'twilight-orchid': {
+      // Starlit dusk sky
+      for (let i = 0; i < 62; i++) {
+        const sx = (i * 71 + 23) % W;
+        const sy = (i * 49 + 11) % (H - 90);
+        ctx.fillStyle = i % 9 === 0 ? '#f7e396' : i % 4 === 0 ? '#818cf8' : '#432d6b';
+        ctx.fillRect(sx, sy, i % 10 === 0 ? 2 : 1, i % 10 === 0 ? 2 : 1);
+      }
+
+      // Giant fractured clockface split down the middle by a glowing golden temporal fissure!
+      const cx = W / 2;
+      const cy = 205;
+      const r = 92;
+      // Left half slightly shifted up-left
+      ctx.save();
+      ctx.translate(-10, -6);
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, Math.PI * 0.5, Math.PI * 1.5);
+      ctx.closePath();
+      ctx.fillStyle = '#1b102e';
+      ctx.fill();
+      ctx.strokeStyle = '#6b4ba3';
+      ctx.lineWidth = 4;
+      ctx.stroke();
+      ctx.restore();
+
+      // Right half slightly shifted down-right
+      ctx.save();
+      ctx.translate(10, 6);
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, -Math.PI * 0.5, Math.PI * 0.5);
+      ctx.closePath();
+      ctx.fillStyle = '#1b102e';
+      ctx.fill();
+      ctx.strokeStyle = '#818cf8';
+      ctx.lineWidth = 4;
+      ctx.stroke();
+      ctx.restore();
+
+      // Glowing golden temporal lightning fissure slicing vertically through the clock
+      ctx.strokeStyle = 'rgba(247, 227, 150, 0.72)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(cx + 4, 48);
+      ctx.lineTo(cx - 8, 128);
+      ctx.lineTo(cx + 10, 184);
+      ctx.lineTo(cx - 12, 236);
+      ctx.lineTo(cx + 6, 312);
+      ctx.lineTo(cx - 4, 388);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(253, 224, 71, 0.25)';
+      ctx.lineWidth = 10;
+      ctx.stroke();
+
+      // Tilted broken clock-tower silhouettes
+      for (const t of [
+        { x: 54, w: 60, y: 170, tilt: -10 },
+        { x: 400, w: 64, y: 150, tilt: 12 },
+      ]) {
+        ctx.fillStyle = '#1a0f2c';
+        ctx.beginPath();
+        ctx.moveTo(t.x + t.tilt, t.y);
+        ctx.lineTo(t.x + t.w + t.tilt, t.y + 16);
+        ctx.lineTo(t.x + t.w, H);
+        ctx.lineTo(t.x, H);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(129, 140, 248, 0.25)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(t.x + t.tilt, t.y);
+        ctx.lineTo(t.x, H);
+        ctx.stroke();
       }
       break;
     }
@@ -681,6 +908,45 @@ function drawBgMid(ctx: CanvasRenderingContext2D, W: number, H: number, theme: W
       break;
     }
 
+    case 'abyssal-ocean': {
+      // Heavy riveted submarine pressure-hull ribs
+      for (const cx of [52, 236, 420]) {
+        ctx.fillStyle = '#072233';
+        ctx.fillRect(cx - 12, 0, 24, H);
+        ctx.fillStyle = '#154b69';
+        ctx.fillRect(cx - 10, 0, 4, H);
+        ctx.fillStyle = '#04141f';
+        ctx.fillRect(cx + 8, 0, 4, H);
+        for (let cy = 48; cy < H; cy += 74) {
+          ctx.fillStyle = '#1b5a7a';
+          ctx.fillRect(cx - 14, cy, 28, 6);
+          ctx.fillStyle = '#2dd4bf';
+          ctx.fillRect(cx - 6, cy + 2, 12, 2);
+        }
+      }
+      // Vertical seafoam viewing tubes with rising bubble dots
+      for (const tx of [144, 328]) {
+        ctx.fillStyle = '#051a29';
+        ctx.fillRect(tx - 6, 0, 12, H);
+        ctx.fillStyle = '#0f766e';
+        ctx.fillRect(tx - 4, 0, 8, H);
+        ctx.fillStyle = '#2dd4bf';
+        ctx.fillRect(tx - 2, 0, 2, H);
+        for (let by = 24; by < H; by += 42) {
+          ctx.fillStyle = '#99f6e4';
+          ctx.beginPath();
+          ctx.arc(tx + ((by % 84 === 0) ? 2 : -1), by, 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      // Recessed deck floodlight header
+      ctx.fillStyle = '#072030';
+      ctx.fillRect(0, 0, W, 18);
+      ctx.fillStyle = '#2dd4bf';
+      ctx.fillRect(0, 18, W, 2);
+      break;
+    }
+
     case 'chrono-indigo': {
       // Gilded brass observatory columns
       for (const cx of [44, 228, 412]) {
@@ -734,6 +1000,77 @@ function drawBgMid(ctx: CanvasRenderingContext2D, W: number, H: number, theme: W
       ctx.fillStyle = '#131d42';
       ctx.fillRect(0, 0, W, 18);
       ctx.fillStyle = '#8a7234';
+      ctx.fillRect(0, 18, W, 2);
+      break;
+    }
+
+    case 'brass-steamworks': {
+      // Heavy verdigris-patina steam ducts with brass valve wheels & sight-glasses
+      for (const cx of [54, 240, 426]) {
+        ctx.fillStyle = '#132b28';
+        ctx.fillRect(cx - 14, 0, 28, H);
+        ctx.fillStyle = '#29574f';
+        ctx.fillRect(cx - 12, 0, 5, H);
+        ctx.fillStyle = '#0c1c1a';
+        ctx.fillRect(cx + 10, 0, 4, H);
+        for (let cy = 54; cy < H; cy += 82) {
+          ctx.fillStyle = '#8a6826';
+          ctx.fillRect(cx - 16, cy, 32, 6);
+          ctx.fillStyle = '#f0cc78';
+          ctx.fillRect(cx - 12, cy + 2, 24, 2);
+        }
+        // Brass valve wheel at mid height
+        ctx.strokeStyle = '#d4a64a';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(cx, 210, 14, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      // Vertical pale-gold boiler sight-glasses
+      for (const px of [146, 334]) {
+        ctx.fillStyle = '#0e211f';
+        ctx.fillRect(px - 6, 0, 12, H);
+        ctx.fillStyle = '#8a6826';
+        ctx.fillRect(px - 6, 0, 2, H);
+        ctx.fillRect(px + 4, 0, 2, H);
+        for (let sy = 28; sy < H; sy += 60) {
+          ctx.fillStyle = '#d4a64a';
+          ctx.fillRect(px - 3, sy, 6, 20);
+          ctx.fillStyle = '#f0cc78';
+          ctx.fillRect(px - 2, sy + 2, 2, 16);
+        }
+      }
+      ctx.fillStyle = '#152e2a';
+      ctx.fillRect(0, 0, W, 18);
+      ctx.fillStyle = '#d4a64a';
+      ctx.fillRect(0, 18, W, 2);
+      break;
+    }
+
+    case 'twilight-orchid': {
+      // Cracked dusk-orchid temporal arches with glowing golden-periwinkle fissure veins
+      for (const cx of [62, 256, 450]) {
+        ctx.fillStyle = '#1c1030';
+        ctx.fillRect(cx - 12, 0, 24, H);
+        ctx.fillStyle = '#38225c';
+        ctx.fillRect(cx - 10, 0, 4, H);
+        ctx.fillStyle = '#120a21';
+        ctx.fillRect(cx + 8, 0, 4, H);
+        // Glowing golden-periwinkle fissure vein running down column
+        ctx.strokeStyle = cx === 256 ? 'rgba(247, 227, 150, 0.55)' : 'rgba(129, 140, 248, 0.45)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(cx, 0);
+        ctx.lineTo(cx - 4, 96);
+        ctx.lineTo(cx + 4, 180);
+        ctx.lineTo(cx - 3, 270);
+        ctx.lineTo(cx + 3, 360);
+        ctx.lineTo(cx, H);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#1b102e';
+      ctx.fillRect(0, 0, W, 18);
+      ctx.fillStyle = '#e8c55a';
       ctx.fillRect(0, 18, W, 2);
       break;
     }
@@ -1054,7 +1391,101 @@ export function buildEnvironmentProps(
   }
 
   // World-specific architectural set-pieces (depth -2..3, zero collision impact)
-  if (theme.id === 'chrono-indigo' && scene.textures.exists('world-gear')) {
+  if (theme.id === 'abyssal-ocean') {
+    const count = 7;
+    for (let i = 0; i < count; i++) {
+      const ax = ((i + 0.5) / count) * worldW;
+      const ay = i % 2 === 0 ? 11 * TILE_SIZE : 15 * TILE_SIZE;
+      const ring = scene.add.graphics().setDepth(-2);
+      ring.lineStyle(2, 0x5eead4, 0.22);
+      ring.strokeCircle(0, 0, 28);
+      ring.lineStyle(1, 0x2dd4bf, 0.16);
+      ring.strokeCircle(0, 0, 44);
+      ring.setPosition(ax, ay);
+      scene.tweens.add({
+        targets: ring,
+        scaleX: 1.18,
+        scaleY: 1.18,
+        alpha: 0.42,
+        duration: 2800 + (i % 3) * 450,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut',
+      });
+      scene.add
+        .image(ax, 10 * TILE_SIZE, 'glow-soft')
+        .setScale(4.0)
+        .setTint(0x2dd4bf)
+        .setBlendMode(Phaser.BlendModes.ADD)
+        .setAlpha(0.13)
+        .setDepth(-3);
+    }
+  } else if (theme.id === 'brass-steamworks') {
+    const count = 7;
+    for (let i = 0; i < count; i++) {
+      const bx = ((i + 0.5) / count) * worldW;
+      const by = i % 2 === 0 ? 11 * TILE_SIZE : 15 * TILE_SIZE;
+      const wheel = scene.add.graphics().setDepth(-2);
+      wheel.lineStyle(3, 0xd4a64a, 0.28);
+      wheel.strokeCircle(0, 0, 36);
+      wheel.lineStyle(2, 0x5eead4, 0.22);
+      wheel.strokeCircle(0, 0, 24);
+      for (let s = 0; s < 6; s++) {
+        const a = (s / 6) * Math.PI * 2;
+        wheel.lineBetween(0, 0, Math.cos(a) * 36, Math.sin(a) * 36);
+      }
+      wheel.setPosition(bx, by);
+      scene.tweens.add({
+        targets: wheel,
+        angle: i % 2 === 0 ? 360 : -360,
+        duration: 18000 + (i % 3) * 4000,
+        repeat: -1,
+        ease: 'Linear',
+      });
+      scene.add
+        .image(bx, by, 'glow-soft')
+        .setScale(3.6)
+        .setTint(i % 2 === 0 ? 0xf0cc78 : 0x99f6e4)
+        .setBlendMode(Phaser.BlendModes.ADD)
+        .setAlpha(0.11)
+        .setDepth(-3);
+    }
+  } else if (theme.id === 'twilight-orchid') {
+    const count = 7;
+    for (let i = 0; i < count; i++) {
+      const tx = ((i + 0.5) / count) * worldW;
+      const ty = i % 2 === 0 ? 12 * TILE_SIZE : 15 * TILE_SIZE;
+      const shard = scene.add.graphics().setDepth(-2);
+      const col = i % 2 === 0 ? 0xf7e396 : 0x818cf8;
+      shard.fillStyle(col, 0.14);
+      shard.lineStyle(2, col, 0.34);
+      shard.beginPath();
+      shard.moveTo(0, -34);
+      shard.lineTo(14, -4);
+      shard.lineTo(4, 34);
+      shard.lineTo(-16, 8);
+      shard.closePath();
+      shard.fillPath();
+      shard.strokePath();
+      shard.setPosition(tx, ty);
+      scene.tweens.add({
+        targets: shard,
+        y: ty - 16,
+        angle: i % 2 === 0 ? 22 : -22,
+        duration: 3000 + (i % 3) * 500,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut',
+      });
+      scene.add
+        .image(tx, ty, 'glow-soft')
+        .setScale(3.4)
+        .setTint(0xe8c55a)
+        .setBlendMode(Phaser.BlendModes.ADD)
+        .setAlpha(0.11)
+        .setDepth(-3);
+    }
+  } else if (theme.id === 'chrono-indigo' && scene.textures.exists('world-gear')) {
     const count = 8;
     for (let i = 0; i < count; i++) {
       const gx = ((i + 0.5) / count) * worldW;
