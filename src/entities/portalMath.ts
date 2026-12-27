@@ -331,6 +331,8 @@ function testEntry(
   let outVx = 0;
   let outVy = 0;
 
+  let reportedExitSpeed = exitSpeed;
+
   if (!inHorizontal && !outHorizontal) {
     // wall -> wall
     outVx = nOut.nx * exitSpeed;
@@ -338,7 +340,14 @@ function testEntry(
   } else if (inHorizontal && outHorizontal) {
     // floor/ceiling -> floor/ceiling
     outVx = preStepVx;
-    outVy = nOut.ny * exitSpeed;
+    if (nOut.ny === -gravityDir && speedInto >= 280) {
+      // Vertical catapult against active gravity: compensate for high fall gravity so
+      // UP->UP / DOWN->DOWN launches clear their target decks cleanly by holding direction.
+      reportedExitSpeed = Math.min(Math.max(speedInto * 1.25, 860), PHYSICS.MAX_TOTAL_SPEED);
+      outVy = nOut.ny * reportedExitSpeed;
+    } else {
+      outVy = nOut.ny * exitSpeed;
+    }
   } else if (inHorizontal && !outHorizontal) {
     // floor/ceiling drop -> wall launch! Consistent lift relative to active gravity prevents drooping into gap.
     outVx = nOut.nx * exitSpeed;
@@ -367,7 +376,7 @@ function testEntry(
     outVx,
     outVy,
     speedInto,
-    exitSpeed,
+    exitSpeed: reportedExitSpeed,
   };
 }
 

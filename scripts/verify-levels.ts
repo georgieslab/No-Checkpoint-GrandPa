@@ -141,14 +141,14 @@ function simulateHorizontalLaunch(
   throw new Error(`[${lvl.id}] Launch ${inId}->${outId} never completed!`);
 }
 
-function simulateVerticalCatapult(
+function simulateVerticalCatapultOnce(
   lvl: LevelData,
   inId: string,
   outId: string,
   dropTiles: number,
   targetTopTy: number,
   targetTx: number,
-  tuning: DifficultyTuning = HARD_TUNING
+  tuning: DifficultyTuning
 ): void {
   const pIn = lvl.portalPanels.find((p) => p.id === inId)!;
   const pOut = lvl.portalPanels.find((p) => p.id === outId)!;
@@ -165,11 +165,8 @@ function simulateVerticalCatapult(
     const prev: Aabb = { left: cx - 8, right: cx + 8, top: cy - 13, bottom: cy + 13 };
     const inp = createEmptyTickInput();
     if (afterWarp >= 0) {
+      // Must clear cleanly just by holding RIGHT — NO air-dash required!
       inp.right = true;
-      if (afterWarp === 10) {
-        inp.up = true;
-        inp.dashJustPressed = true;
-      }
     }
     stepPlayerVelocity(s, inp, false, false, false, FIXED_DT, tuning);
     cx += s.vx * FIXED_DT;
@@ -185,7 +182,7 @@ function simulateVerticalCatapult(
         s.vy = warp.outVy;
         s.portalCooldownTicks = PHYSICS.PORTAL_COOLDOWN_TICKS;
         afterWarp = 0;
-        assert(warp.outVy <= -450, `[${lvl.id}] Catapult ${inId}->${outId} vy=${warp.outVy} too weak!`);
+        assert(warp.outVy <= -450, `[${lvl.id}] Catapult (${tuning.label}) ${inId}->${outId} vy=${warp.outVy} too weak!`);
       }
     } else {
       afterWarp++;
@@ -196,8 +193,20 @@ function simulateVerticalCatapult(
     }
   }
   throw new Error(
-    `[${lvl.id}] Vertical catapult ${inId}->${outId} failed to reach (tx=${targetTx}, ty=${targetTopTy}); minFeetTy=${(minY / TILE_SIZE).toFixed(2)}, endTx=${(cx / TILE_SIZE).toFixed(2)}`
+    `[${lvl.id}] Vertical catapult (${tuning.label}, no-dash) ${inId}->${outId} failed to reach (tx=${targetTx}, ty=${targetTopTy}); minFeetTy=${(minY / TILE_SIZE).toFixed(2)}, endTx=${(cx / TILE_SIZE).toFixed(2)}`
   );
+}
+
+function simulateVerticalCatapult(
+  lvl: LevelData,
+  inId: string,
+  outId: string,
+  dropTiles: number,
+  targetTopTy: number,
+  targetTx: number
+): void {
+  simulateVerticalCatapultOnce(lvl, inId, outId, dropTiles, targetTopTy, targetTx, MEDIUM_TUNING);
+  simulateVerticalCatapultOnce(lvl, inId, outId, dropTiles, targetTopTy, targetTx, HARD_TUNING);
 }
 
 function simulateDashOutOfPortal(
@@ -914,8 +923,8 @@ for (const lvl of ALL_LEVELS) {
     assert(simulateDashOutOfPortal(lvl, 'p13_final_in', 'p13_final_out', 'RIGHT', 345, 21, true), 'L13 final must clear w/ dash');
   } else if (lvl.id === 'dim-14-ceiling-catwalk') {
     assert(Boolean(lvl.gravityZones && lvl.gravityZones.length >= 4), 'L14 requires gravityZones');
-    simulateVerticalCatapult(lvl, 'p14_cat1_in', 'p14_cat1_out', 8, 17, 91);
-    simulateVerticalCatapult(lvl, 'p14_cat2_in', 'p14_cat2_out', 6, 18, 259);
+    simulateVerticalCatapult(lvl, 'p14_cat1_in', 'p14_cat1_out', 3, 17, 90);
+    simulateVerticalCatapult(lvl, 'p14_cat2_in', 'p14_cat2_out', 5, 18, 259);
     simulateHorizontalLaunch(lvl, 'p14_launch1_in', 'p14_launch1_out', 8, 12.5, 13);
     simulateHorizontalLaunch(lvl, 'p14_launch2_in', 'p14_launch2_out', 7, 13.5, 13);
     assert(!simulateDashOutOfPortal(lvl, 'p14_dash1_in', 'p14_dash1_out', 'RIGHT', 170, 21, false), 'L14 dash1 must kill w/o dash');

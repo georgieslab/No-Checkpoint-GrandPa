@@ -71,10 +71,10 @@ export const LEVEL_2: LevelData = {
     { tx: 162, ty: 26, tw: 10, th: 10 },
     // Elevated safe ledge to the RIGHT (tx 170..178, ty 21)
     { tx: 170, ty: 21, tw: 9, th: 15 },
-    // Twin laser walkway + 6-tile air-dash chasm (tx 188..193)
+    // Twin laser walkway + 4-tile chasm (tx 188..191)
     { tx: 179, ty: 22, tw: 9, th: 14 },
     { tx: 182, ty: 16, tw: 2, th: 2 },
-    { tx: 194, ty: 22, tw: 21, th: 14 }, // Post-dash deck
+    { tx: 192, ty: 22, tw: 23, th: 14 }, // Post-dash deck
     { tx: 202, ty: 16, tw: 2, th: 2 },
 
     // ================= SECTION 4: Rift Crawler, Vertical Catapult #2 & Crystal Detour =================
@@ -160,20 +160,23 @@ export const LEVEL_2: LevelData = {
     { type: 'spikes', tx: 46, ty: 21, count: 7, orientation: 'DOWN' },
     { type: 'spikes', tx: 48, ty: 28, count: 3, orientation: 'UP' },
     { type: 'spikes', tx: 57, ty: 28, count: 3, orientation: 'UP' },
+    { type: 'spikes', tx: 65, ty: 28, count: 2, orientation: 'UP' },
 
     // Section 2
     { type: 'spikes', tx: 83, ty: 27, count: 3, orientation: 'UP' },
+    { type: 'spikes', tx: 89, ty: 27, count: 2, orientation: 'UP' },
     { type: 'spikes', tx: 117, ty: 27, count: 7, orientation: 'UP' },
 
     // Section 3
     { type: 'spikes', tx: 162, ty: 25, count: 8, orientation: 'UP' },
     { type: 'laser', x1: tc(182), y1: 18 * T, x2: tc(182), y2: 22 * T, periodTicks: 145, onTicks: 50, warnTicks: 32, phaseTicks: 0 },
-    { type: 'spikes', tx: 188, ty: 27, count: 6, orientation: 'UP' },
+    { type: 'spikes', tx: 188, ty: 27, count: 4, orientation: 'UP' },
     { type: 'laser', x1: tc(202), y1: 18 * T, x2: tc(202), y2: 22 * T, periodTicks: 140, onTicks: 48, warnTicks: 32, phaseTicks: 55 },
 
     // Section 4
     { type: 'saw', x1: tc(219), y1: 17 * T + 16, x2: tc(219), y2: 22 * T - 14, periodTicks: 120, phaseTicks: 0 },
     { type: 'spikes', tx: 251, ty: 27, count: 3, orientation: 'UP' },
+    { type: 'spikes', tx: 257, ty: 27, count: 2, orientation: 'UP' },
     { type: 'saw', x1: tc(265), y1: 18 * T - 15, x2: tc(271), y2: 18 * T - 15, periodTicks: 125, phaseTicks: 25 },
     // Crystal detour hazards
     { type: 'laser', x1: tc(285), y1: 7 * T, x2: tc(285), y2: 14 * T, periodTicks: 125, onTicks: 48, warnTicks: 30, phaseTicks: 0 },
@@ -198,6 +201,7 @@ export const LEVEL_2: LevelData = {
     { x: tc(7.5), y: 26 * T - 26, text: 'DIM-02: COOLANT SPILLWAY\nWATCH THE TURBINES!' },
     { x: tc(76), y: 17 * T - 14, text: 'FLOOR → FLOOR!\nLAUNCH STRAIGHT UP!' },
     { x: tc(154), y: 22 * T - 14, text: 'DOWN EXIT?\nDASH RIGHT!' },
+    { x: tc(245), y: 20 * T - 14, text: 'CATAPULT UP → CP2!\nPORTAL BOTH & HOLD RIGHT!' },
     { x: tc(283), y: 23 * T - 14, text: 'CRYSTAL ↑\nSTILL OPTIONAL, GRAMPS.' },
     { x: tc(299), y: 21 * T - 14, text: 'ALMOST DRY.\nBREATHE & LAUNCH.' },
   ],

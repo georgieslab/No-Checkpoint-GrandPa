@@ -118,6 +118,7 @@ export const LEVEL_10: LevelData = {
     { type: 'spikes', tx: 53, ty: 28, count: 4, orientation: 'UP' },
 
     { type: 'spikes', tx: 83, ty: 27, count: 3, orientation: 'UP' },
+    { type: 'spikes', tx: 89, ty: 27, count: 2, orientation: 'UP' },
     { type: 'spikes', tx: 117, ty: 27, count: 7, orientation: 'UP' },
 
     { type: 'spikes', tx: 162, ty: 25, count: 8, orientation: 'UP' },
@@ -126,6 +127,7 @@ export const LEVEL_10: LevelData = {
     { type: 'saw', x1: tc(206), y1: 22 * T - 15, x2: tc(210), y2: 22 * T - 15, periodTicks: 100, phaseTicks: 0 },
 
     { type: 'spikes', tx: 251, ty: 27, count: 3, orientation: 'UP' },
+    { type: 'spikes', tx: 257, ty: 27, count: 2, orientation: 'UP' },
     { type: 'saw', x1: tc(265), y1: 18 * T - 15, x2: tc(271), y2: 18 * T - 15, periodTicks: 115, phaseTicks: 20 },
     { type: 'laser', x1: tc(285), y1: 7 * T, x2: tc(285), y2: 14 * T, periodTicks: 118, onTicks: 40, warnTicks: 28, phaseTicks: 0 },
     { type: 'saw', x1: tc(288), y1: 8 * T, x2: tc(288), y2: 12 * T + 16, periodTicks: 94, phaseTicks: 15 },
