@@ -1,0 +1,28 @@
+{
+  "name": "no-checkpoints-grandpa",
+  "productName": "No Checkpoints, Grandpa",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "verify": "node scripts/verify-levels.ts",
+    "preview": "vite preview",
+    "icon:build": "node scripts/generate-icon.mjs",
+    "desktop:dev": "npm run build && electron .",
+    "package:win": "node scripts/generate-icon.mjs && npm run build && node scripts/package-win.mjs"
+  },
+  "dependencies": {
+    "phaser": "^3.87.0"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "@types/node": "^22.9.0",
+    "electron": "^45.8.2",
+    "typescript": "^5.6.3",
+    "vite": "^5.4.11"
+  }
+}
